@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { removeGoal, saveGoal } from "../api";
+import EmergencyFundPlanner from "./EmergencyFundPlanner";
 import { formatCurrency } from "../utils/format";
 import { goalProgress } from "../utils/financialPlanning";
 
@@ -10,6 +11,15 @@ export default function SavingsGoals({ goals, today, monthlyCashFlow, onChange }
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const goalForm = useRef(null);
+  const deadlineInput = useRef(null);
+
+  function useEmergencyTarget(target) {
+    setDraft({ ...EMPTY, ...target });
+    setMessage("");
+    goalForm.current.open = true;
+    deadlineInput.current.focus();
+  }
 
   function edit(goal) {
     setDraft({
@@ -76,7 +86,8 @@ export default function SavingsGoals({ goals, today, monthlyCashFlow, onChange }
           <button type="button" className="btn btn--text" disabled={busy} onClick={() => remove(goal.id)}>Remove</button>
         </li>;
       })}</ul>}
-      <details open={editing ? true : undefined}>
+      <EmergencyFundPlanner onUseTarget={useEmergencyTarget} goalInProgress={busy || draft !== EMPTY} />
+      <details ref={goalForm} open={editing ? true : undefined}>
         <summary>{editing ? "Edit savings goal" : "Add savings goal"}</summary>
         <form onSubmit={submit}>
           <fieldset disabled={busy}>
@@ -87,10 +98,12 @@ export default function SavingsGoals({ goals, today, monthlyCashFlow, onChange }
               value={draft.targetAmount} onChange={(event) => setDraft({ ...draft, targetAmount: event.target.value })} /></label>
             <label>Already saved <input required type="number" min="0" max="999999999.99" step="0.01"
               value={draft.savedAmount} onChange={(event) => setDraft({ ...draft, savedAmount: event.target.value })} /></label>
-            <label>Deadline <input required type="date" min={editing ? "1900-01-01" : today} max="9999-12-31" value={draft.deadline}
+            <label>Deadline <input ref={deadlineInput} required type="date" min={editing ? "1900-01-01" : today} max="9999-12-31" value={draft.deadline}
               onChange={(event) => setDraft({ ...draft, deadline: event.target.value })} /></label>
             <button type="submit" className="btn btn--secondary">Save goal</button>
-            {editing && <button type="button" className="btn btn--text" onClick={clear}>Cancel edit</button>}
+            {draft !== EMPTY && <button type="button" className="btn btn--text" onClick={clear}>
+              {editing ? "Cancel edit" : "Cancel draft"}
+            </button>}
           </fieldset>
         </form>
       </details>
