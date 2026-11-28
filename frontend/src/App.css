@@ -2373,6 +2373,52 @@
   color: var(--color-text);
 }
 
+/* Financial health score. */
+.health__score {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.health__number {
+  font-size: 3rem;
+  font-weight: 700;
+}
+.health__outof {
+  color: var(--color-muted, inherit);
+}
+.health__band {
+  font-weight: 600;
+}
+.health__factors {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.health__factor-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.health__bar {
+  height: 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+  overflow: hidden;
+  margin: var(--space-1) 0;
+}
+.health__bar-fill {
+  height: 100%;
+  background: var(--color-accent, var(--color-text));
+}
+.health__detail {
+  margin: 0;
+}
+.health__suggestion {
+  margin: var(--space-1) 0 0;
+  font-style: italic;
+}
+
 .merchant-rules summary {
   cursor: pointer;
   font-weight: 600;

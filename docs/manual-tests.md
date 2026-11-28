@@ -23,5 +23,6 @@ Run these with the app started by `docker compose up --build`, at http://localho
 | M-16 | Several statements at once | Choose 3 or more statement files together (for example a CSV, a TSV and an Excel file) and wait for the preview. | Each file is listed with its own transaction count and date range, and the totals add up across files. | |
 | M-17 | Twelve file limit | Choose 13 files at once. | Only the first 12 are used and a message says so. Nothing beyond 12 is uploaded. | Pass |
 | M-18 | One unsupported file | Include a PDF among your files. | The PDF is listed as failed with a clear message. The other files still import after you confirm. | Pass |
+| M-23 | Financial health score | With a few months of transactions saved, open Financial Health. | A 0-100 score with a band and a breakdown of factors (savings rate, positive months, spending stability, and budget adherence when budgets exist), each with a short reason, plus a clear note that it is an educational estimate, not a credit score. With under two months of data it says there is not enough history. | |
 
 Tester: AJ Rayamajhi  Date: 2026-11-15
