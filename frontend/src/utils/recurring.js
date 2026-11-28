@@ -33,10 +33,10 @@ function median(numbers) {
 }
 
 /** The same day next month, or the last day of next month if it is shorter. */
-export function addOneMonth(dateText) {
-  const [y, m, d] = dateText.split("-").map(Number);
+export function addOneMonth(dateText, preferredDay = Number(dateText.slice(8, 10))) {
+  const [y, m] = dateText.split("-").map(Number);
   const daysInNextMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const next = new Date(Date.UTC(y, m, Math.min(d, daysInNextMonth)));
+  const next = new Date(Date.UTC(y, m, Math.min(preferredDay, daysInNextMonth)));
   return next.toISOString().slice(0, 10);
 }
 

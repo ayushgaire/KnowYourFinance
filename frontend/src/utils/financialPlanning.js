@@ -103,7 +103,8 @@ export function upcomingBills(bills, today, days) {
   const upcoming = [];
   for (const bill of bills) {
     // Old or missed predictions require review before they count as commitments.
-    for (let date = bill.nextDate; date >= today && date <= end; date = addOneMonth(date)) {
+    const preferredDay = Number((bill.lastDate || bill.nextDate)?.slice(8, 10));
+    for (let date = bill.nextDate; date >= today && date <= end; date = addOneMonth(date, preferredDay)) {
       upcoming.push({ ...bill, date });
     }
   }
