@@ -6,6 +6,7 @@ import SavingsGoals from "./SavingsGoals";
 import { summarizeHistory } from "../utils/financialPlanning";
 import MonthlyReportExport from "./MonthlyReportExport";
 import FinancialPlanning from "./FinancialPlanning";
+import DebtPayoffPlanner from "./DebtPayoffPlanner";
 import MonthStory from "./MonthStory";
 import FirstRunChecklist from "./FirstRunChecklist";
 import { detectRecurring } from "../utils/recurring";
@@ -248,6 +249,8 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
         refreshKey={refreshKey}
         comparison={resolved.kind === "month" && !loading && !error ? report : null}
       />}
+
+      <DebtPayoffPlanner />
 
       {planningLoadFailed && <p role="status">Saved goals or subscription reviews could not be loaded.</p>}
 
