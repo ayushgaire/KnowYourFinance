@@ -34,11 +34,13 @@ public class AuthController {
     private final CsrfTokenRepository csrfTokens;
     private final CredentialRateLimiter rateLimiter;
     private final DataResetService dataReset;
+    private final EmailVerificationService emailVerification;
     private final String dummyHash;
 
     AuthController(AccountRepository accounts, PasswordEncoder passwords, AccountRegistration registration,
                    HttpSessionSecurityContextRepository sessions, CsrfTokenRepository csrfTokens,
-                   CredentialRateLimiter rateLimiter, DataResetService dataReset) {
+                   CredentialRateLimiter rateLimiter, DataResetService dataReset,
+                   EmailVerificationService emailVerification) {
         this.accounts = accounts;
         this.passwords = passwords;
         this.registration = registration;
@@ -46,6 +48,7 @@ public class AuthController {
         this.csrfTokens = csrfTokens;
         this.rateLimiter = rateLimiter;
         this.dataReset = dataReset;
+        this.emailVerification = emailVerification;
         dummyHash = passwords.encode(java.util.UUID.randomUUID().toString());
     }
 
@@ -56,11 +59,12 @@ public class AuthController {
 
     @GetMapping("/session")
     public SessionView session(@AuthenticationPrincipal AccountPrincipal principal) {
-        return new SessionView(principal.email());
+        boolean verified = accounts.findByEmail(principal.email()).map(Account::emailVerified).orElse(true);
+        return new SessionView(principal.email(), verified);
     }
 
     @PostMapping("/signup")
-    public SessionView signup(@Valid @RequestBody Credentials credentials,
+    public SignupView signup(@Valid @RequestBody Credentials credentials,
                               HttpServletRequest request, HttpServletResponse response) {
         rateLimiter.check(request.getRemoteAddr());
         checkPasswordLength(credentials.password());
@@ -69,10 +73,42 @@ public class AuthController {
         }
         try {
             Account account = registration.register(credentials.normalizedEmail(), credentials.password());
-            return authenticate(account, request, response);
+            String recoveryCode = issueRecoveryCode(account);
+            emailVerification.issueFor(account);
+            SessionView session = authenticate(account, request, response);
+            return new SignupView(session.email(), recoveryCode, session.emailVerified());
         } catch (DataIntegrityViolationException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Could not create this account.");
         }
+    }
+
+    /**
+     * POST /api/auth/verify-email - confirms an email address from the one-time
+     * link. Public (the person may not be signed in when they open the link)
+     * and rate limited. A missing, expired, or already-used token is refused
+     * with a generic message.
+     */
+    @PostMapping("/verify-email")
+    public MessageResponse verifyEmail(@Valid @RequestBody TokenRequest request, HttpServletRequest http) {
+        rateLimiter.check(http.getRemoteAddr());
+        if (!emailVerification.verify(request.token())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This verification link is invalid or has expired.");
+        }
+        return new MessageResponse("Your email is verified. Thank you.");
+    }
+
+    /**
+     * POST /api/auth/resend-verification - sends a fresh verification link to
+     * the signed-in account. Does nothing (but answers the same) when the email
+     * is already verified, so it never reveals more than the person's own state.
+     */
+    @PostMapping("/resend-verification")
+    public MessageResponse resendVerification(@AuthenticationPrincipal AccountPrincipal principal,
+                                              HttpServletRequest http) {
+        rateLimiter.check(http.getRemoteAddr());
+        accounts.findByEmail(principal.email()).ifPresent(emailVerification::issueFor);
+        return new MessageResponse("If your email still needs confirming, a new link is on its way.");
     }
 
     @PostMapping("/signin")
@@ -113,6 +149,70 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Sets a new password for the signed-in account; the current password must be given. */
+    @PostMapping("/password")
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AccountPrincipal principal,
+                                               @Valid @RequestBody PasswordChange change,
+                                               HttpServletRequest request) {
+        rateLimiter.check(request.getRemoteAddr());
+        checkPasswordLength(change.currentPassword());
+        checkNewPassword(change.newPassword());
+        Account account = accounts.findByEmail(principal.email()).orElse(null);
+        if (account == null || !passwords.matches(change.currentPassword(), account.passwordHash())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your current password is not correct.");
+        }
+        account.changePassword(passwords.encode(change.newPassword()));
+        accounts.save(account);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Replaces the recovery code with a new one, shown once. The old code stops working. */
+    @PostMapping("/recovery-code")
+    public RecoveryView newRecoveryCode(@AuthenticationPrincipal AccountPrincipal principal,
+                                        @Valid @RequestBody PasswordConfirmation confirmation,
+                                        HttpServletRequest request) {
+        rateLimiter.check(request.getRemoteAddr());
+        checkPasswordLength(confirmation.password());
+        Account account = accounts.findByEmail(principal.email()).orElse(null);
+        if (account == null || !passwords.matches(confirmation.password(), account.passwordHash())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That password is not correct.");
+        }
+        return new RecoveryView(issueRecoveryCode(account));
+    }
+
+    /**
+     * For someone who forgot their password: the email plus the recovery code
+     * saved at sign-up sets a new password. The code works once; a fresh one
+     * is returned to be saved. A wrong email and a wrong code look the same.
+     */
+    @PostMapping("/reset-password")
+    public RecoveryView resetPassword(@Valid @RequestBody PasswordReset reset, HttpServletRequest request) {
+        rateLimiter.check(request.getRemoteAddr());
+        checkNewPassword(reset.newPassword());
+        Account account = accounts.findByEmail(reset.normalizedEmail()).orElse(null);
+        String stored = account == null || account.recoveryHash() == null ? dummyHash : account.recoveryHash();
+        boolean valid = passwords.matches(RecoveryCodes.normalize(reset.recoveryCode()), stored);
+        if (!valid || account == null || account.recoveryHash() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The email or recovery code is not correct.");
+        }
+        account.changePassword(passwords.encode(reset.newPassword()));
+        return new RecoveryView(issueRecoveryCode(account));
+    }
+
+    private String issueRecoveryCode(Account account) {
+        String code = RecoveryCodes.generate();
+        account.replaceRecoveryHash(passwords.encode(RecoveryCodes.normalize(code)));
+        accounts.save(account);
+        return code;
+    }
+
+    private static void checkNewPassword(String password) {
+        checkPasswordLength(password);
+        if (password.length() < 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use at least 12 characters.");
+        }
+    }
+
     private SessionView authenticate(Account account, HttpServletRequest request, HttpServletResponse response) {
         request.getSession();
         request.changeSessionId();
@@ -122,7 +222,7 @@ public class AuthController {
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         SecurityContextHolder.setContext(context);
         sessions.saveContext(context, request, response);
-        return new SessionView(account.email());
+        return new SessionView(account.email(), account.emailVerified());
     }
 
     private static void checkPasswordLength(String password) {
@@ -144,5 +244,24 @@ public class AuthController {
 
     public record PasswordConfirmation(@NotBlank @Size(max = 72) String password) {}
 
-    public record SessionView(String email) {}
+    public record PasswordChange(@NotBlank @Size(max = 72) String currentPassword,
+                                 @NotBlank @Size(max = 72) String newPassword) {}
+
+    public record PasswordReset(@NotBlank @Email @Size(max = 254) String email,
+                                @NotBlank @Size(max = 64) String recoveryCode,
+                                @NotBlank @Size(max = 72) String newPassword) {
+        String normalizedEmail() {
+            return email.strip().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record RecoveryView(String recoveryCode) {}
+
+    public record SignupView(String email, String recoveryCode, boolean emailVerified) {}
+
+    public record TokenRequest(@NotBlank @Size(max = 512) String token) {}
+
+    public record MessageResponse(String message) {}
+
+    public record SessionView(String email, boolean emailVerified) {}
 }

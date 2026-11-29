@@ -11,7 +11,7 @@ Most budgeting apps ask for your bank login and keep a standing connection to yo
 ## Project structure
 
 ```
-backend/    Spring Boot 3.3.4 / Java 21 REST API
+backend/    Spring Boot 3.5 / Java 21 REST API
 frontend/   React (Vite) UI
 docs/       build-log/ — plain-language documentation of every decision made, in build order
 ```
@@ -30,6 +30,10 @@ docker compose up --build
 Then open http://localhost:3000. The web page and the API share that one address. If another program already uses port 3000, add `KYF_PORT=3001` to your `.env` file and open http://localhost:3001 instead.
 
 Stop the app with `docker compose down`. Your transactions stay in the `kyf-db-data` Docker volume and are there when you start it again. `docker compose down -v` also deletes the volume, which erases the data.
+
+#### Verification email
+
+Docker also starts [Mailpit](https://mailpit.axllent.org/), a local mail catcher, so the "verify your email" message works without sending real email: after signing up, save and acknowledge your recovery code. The dashboard then shows a verification reminder until you open the email in Mailpit at **http://localhost:8025** and follow its verification link. Nothing leaves your machine, and an unverified account is never blocked - it just sees a reminder. For a real deployment, point `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` and `KYF_MAIL_FROM` at an SMTP server and set `KYF_APP_URL` to the address people reach the app at; see `.env.example`.
 
 ### Option 2: run the pieces directly
 
@@ -56,8 +60,8 @@ One command runs everything (needs Java 21, Maven, Node 22, and Docker for the d
 Or run the two halves separately:
 
 ```bash
-cd backend  && mvn verify                       # 96 tests; the integration test needs Docker
-cd frontend && npm run lint && npm test         # lint, then 48 tests
+(cd backend && mvn -B verify)
+(cd frontend && npm ci && npm run lint && npm test && npm run build)
 ```
 
 The manual test checklist is in [docs/manual-tests.md](docs/manual-tests.md).
@@ -92,7 +96,7 @@ This is a COMP 425 (Software Engineering) semester project at SMSU, following a 
 
 ## Status
 
-Milestone 4 adds Docker, a build and publish pipeline, faster imports and trends, and a larger test suite (see [build log 19](docs/build-log/19-milestone-4-docker-ci-and-efficiency.md) and the [Milestone 4 test report](docs/testing/milestone-4-test-report.md)). There is no authentication yet: accounts are out of scope in the requirements specification. See each build-log entry's "what's intentionally missing" section for the full honest list.
+Milestone 4 added Docker, a build and publish pipeline, faster imports and trends, and a larger test suite. See [build log 19](docs/build-log/19-milestone-4-docker-ci-and-efficiency.md) and the [Milestone 4 test report](docs/testing/milestone-4-test-report.md). KYF now supports sign-up and sign-in with account-scoped financial data. See [Accounts and the existing database](#accounts-and-the-existing-database) for setup and legacy data handling.
 
 ## Monthly category budgets
 
