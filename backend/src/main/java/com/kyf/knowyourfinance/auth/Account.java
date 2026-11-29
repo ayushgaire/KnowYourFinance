@@ -12,6 +12,9 @@ public class Account {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
+    @Column(unique = true, length = 40)
+    private String username;
+
     @Column(nullable = false, length = 100)
     private String passwordHash;
 
@@ -22,7 +25,12 @@ public class Account {
     protected Account() {}
 
     Account(String email, String passwordHash) {
+        this(email, null, passwordHash);
+    }
+
+    Account(String email, String username, String passwordHash) {
         this.email = email;
+        this.username = username;
         this.passwordHash = passwordHash;
     }
 
@@ -32,6 +40,14 @@ public class Account {
 
     String email() {
         return email;
+    }
+
+    String username() {
+        return username;
+    }
+
+    void changeEmail(String newEmail) {
+        this.email = newEmail;
     }
 
     String passwordHash() {
