@@ -33,7 +33,7 @@ Stop the app with `docker compose down`. Your transactions stay in the `kyf-db-d
 
 #### Verification email
 
-Docker also starts [Mailpit](https://mailpit.axllent.org/), a local mail catcher, so the "verify your email" message works without sending real email: after signing up, open **http://localhost:8025** to read the verification email and follow its link. Nothing leaves your machine, and an unverified account is never blocked - it just sees a reminder. For a real deployment, point `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` and `KYF_MAIL_FROM` at an SMTP server and set `KYF_APP_URL` to the address people reach the app at; see `.env.example`.
+Docker also starts [Mailpit](https://mailpit.axllent.org/), a local mail catcher, so the "verify your email" message works without sending real email: after signing up, save and acknowledge your recovery code. The dashboard then shows a verification reminder until you open the email in Mailpit at **http://localhost:8025** and follow its verification link. Nothing leaves your machine, and an unverified account is never blocked - it just sees a reminder. For a real deployment, point `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` and `KYF_MAIL_FROM` at an SMTP server and set `KYF_APP_URL` to the address people reach the app at; see `.env.example`.
 
 ### Option 2: run the pieces directly
 
