@@ -22,6 +22,10 @@ public class Account {
     @Column(name = "email_verified", nullable = false, columnDefinition = "boolean not null default true")
     private boolean emailVerified = false;
 
+    /** BCrypt hash of the one-time recovery code; empty for accounts made before codes existed. */
+    @Column(length = 100)
+    private String recoveryHash;
+
     protected Account() {}
 
     Account(String email, String passwordHash) {
@@ -51,5 +55,17 @@ public class Account {
 
     void markEmailVerified() {
         this.emailVerified = true;
+    }
+
+    String recoveryHash() {
+        return recoveryHash;
+    }
+
+    void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+
+    void replaceRecoveryHash(String newRecoveryHash) {
+        this.recoveryHash = newRecoveryHash;
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { saveSubscriptionDecision } from "../api";
+import SubscriptionRenewalCalendar from "./SubscriptionRenewalCalendar";
 import { categoryLabel, formatCurrency } from "../utils/format";
 import { daysBetween, dueLabel, monthlyTotal } from "../utils/recurring";
 
@@ -20,7 +21,9 @@ export default function RecurringBills({ bills, today, decisions, onDecision }) 
       setBusy(false);
     }
   }
-  const subscriptions = bills.filter((bill) => bill.category === "SUBSCRIPTIONS" && bill.nextDate >= today && decisions?.[bill.key] !== "CANCELLED");
+  const detectedSubscriptions = bills.filter((bill) => bill.category === "SUBSCRIPTIONS");
+  const subscriptions = detectedSubscriptions.filter((bill) =>
+    bill.nextDate >= today && decisions?.[bill.key] !== "CANCELLED");
   return (
     <section className="panel recurring" aria-labelledby="recurring-title">
       <div className="panel-header">
@@ -35,6 +38,8 @@ export default function RecurringBills({ bills, today, decisions, onDecision }) 
         Subscriptions to review · About {formatCurrency(monthlyTotal(subscriptions))} monthly or{" "}
         {formatCurrency(monthlyTotal(subscriptions) * 12)} annually. Review whether you still need these charges.
       </p>}
+      {detectedSubscriptions.length > 0 &&
+        <SubscriptionRenewalCalendar subscriptions={subscriptions} today={today} />}
       {error && <p role="alert">Could not save the subscription review.</p>}
       {bills.length === 0 ? (
         <p className="muted chart-empty">
