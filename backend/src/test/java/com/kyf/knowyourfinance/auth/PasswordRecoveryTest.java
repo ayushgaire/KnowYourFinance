@@ -41,7 +41,7 @@ class PasswordRecoveryTest {
     void setUp() {
         controller = new AuthController(accounts, passwords, mock(AccountRegistration.class),
                 new HttpSessionSecurityContextRepository(), new HttpSessionCsrfTokenRepository(),
-                new CredentialRateLimiter(), mock(DataResetService.class));
+                new CredentialRateLimiter(), mock(DataResetService.class), mock(EmailVerificationService.class));
         account = new Account(EMAIL, passwords.encode(OLD_PASSWORD));
         ReflectionTestUtils.setField(account, "id", 7L);
         recoveryCode = RecoveryCodes.generate();
