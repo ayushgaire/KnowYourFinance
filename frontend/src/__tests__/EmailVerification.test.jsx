@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import VerifyEmailScreen from "../components/VerifyEmailScreen";
 import VerifyEmailBanner from "../components/VerifyEmailBanner";
 import AccountGate from "../components/AccountGate";
@@ -76,4 +76,27 @@ describe("AccountGate verification link", () => {
     expect(await screen.findByRole("heading", { name: "Email verification" })).toBeTruthy();
     expect(await screen.findByText(/Your email is verified/)).toBeTruthy();
   });
+});
+
+it("asks the new account to save its recovery code before showing the verification reminder", async () => {
+  const email = "person@example.test";
+  stubFetch((url) => url.endsWith("/session")
+    ? { ok: false, status: 401 }
+    : { body: { email, recoveryCode: "TEST-RECOVERY-CODE", emailVerified: false } });
+  render(<AccountGate>{({ account }) =>
+    account.emailVerified === false && <VerifyEmailBanner email={account.email} />
+  }</AccountGate>);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Create an account" }));
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic-password-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+  expect(await screen.findByRole("heading", { name: "Save your recovery code" })).toBeTruthy();
+  expect(screen.queryByText(/confirm your email/)).toBeNull();
+  const continueButton = screen.getByRole("button", { name: "Continue to my account" });
+  expect(continueButton.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "I have saved my recovery code" }));
+  fireEvent.click(continueButton);
+  expect(await screen.findByText(/confirm your email/)).toBeTruthy();
 });
