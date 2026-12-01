@@ -134,3 +134,35 @@ describe("uploading several statements", () => {
     expect(MAX_UPLOAD_FILES).toBe(12);
   });
 });
+
+describe("slow or silent servers", () => {
+  it("turns a timed out request into a plain message", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    await expect(getMonthlyReport(2026, 9)).rejects.toThrow("The request took too long");
+  });
+
+  it("gives ordinary requests 30 seconds and statement uploads two minutes", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    respondWith(200, {});
+    await getMonthlyReport(2026, 9);
+    expect(timeout).toHaveBeenLastCalledWith(30_000);
+    respondWith(200, { files: [] });
+    await uploadStatements([new File(["x"], "a.csv")]);
+    expect(timeout).toHaveBeenLastCalledWith(120_000);
+  });
+
+  it("passes the timeout signal to fetch", async () => {
+    respondWith(200, {});
+    await getMonthlyReport(2026, 9);
+    expect(globalThis.fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("does not hide other network failures", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(getMonthlyReport(2026, 9)).rejects.toThrow("Failed to fetch");
+  });
+});

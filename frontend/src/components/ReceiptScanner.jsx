@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addTransaction, listTransactions, splitTransaction, updateTransaction } from "../api";
 import { readReceiptText } from "../utils/ocr";
-import { buildLines, findMatches, parseReceipt, toNumber } from "../utils/receipt";
+import { buildLines, findMatches, parseReceipt } from "../utils/receipt";
 import { itemCategorizer } from "../utils/itemCategory";
 import { CATEGORIES, categoryLabel, formatCurrency } from "../utils/format";
 import { fromCents, remainingCents, toCents, toSplitParts } from "../utils/split";

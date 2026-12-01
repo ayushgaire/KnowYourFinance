@@ -47,6 +47,7 @@ class PasswordRecoveryTest {
         recoveryCode = RecoveryCodes.generate();
         account.replaceRecoveryHash(passwords.encode(RecoveryCodes.normalize(recoveryCode)));
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account));
+        when(accounts.lockByEmail(EMAIL)).thenReturn(Optional.of(account));
     }
 
     private AuthController.PasswordReset reset(String email, String code, String password) {
@@ -81,7 +82,7 @@ class PasswordRecoveryTest {
 
     @Test
     void anUnknownEmailGetsTheSameAnswerAsAWrongCode() {
-        when(accounts.findByEmail("nobody@example.test")).thenReturn(Optional.empty());
+        when(accounts.lockByEmail("nobody@example.test")).thenReturn(Optional.empty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () ->
                 controller.resetPassword(reset("nobody@example.test", recoveryCode, NEW_PASSWORD),
@@ -139,5 +140,12 @@ class PasswordRecoveryTest {
 
         assertThrows(ResponseStatusException.class, () -> controller.newRecoveryCode(principal,
                 new AuthController.PasswordConfirmation("wrong password here"), new MockHttpServletRequest()));
+    }
+
+    @Test
+    void aResetLocksTheAccountRowSoTheOneTimeCodeCannotBeSpentTwiceAtOnce() {
+        controller.resetPassword(reset(EMAIL, recoveryCode, NEW_PASSWORD), new MockHttpServletRequest());
+
+        verify(accounts).lockByEmail(EMAIL);
     }
 }

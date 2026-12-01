@@ -46,6 +46,12 @@ import java.util.Locale;
 @Component
 public class CsvStatementParser {
 
+    /** One statement is read fully into memory, so it is capped well above any real month or year. */
+    public static final int MAX_ROWS = 20_000;
+
+    /** The longest description the transactions table stores. */
+    public static final int MAX_DESCRIPTION = 255;
+
     // The date layouts banks commonly use. They are tried in this order.
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
             DateTimeFormatter.ISO_LOCAL_DATE,          // 2026-09-01
@@ -77,6 +83,10 @@ public class CsvStatementParser {
     }
 
     private ParseResult parseTable(List<String[]> table, boolean detectHeaders) {
+        if (table.size() > MAX_ROWS + 1) {
+            throw new StatementRejectedException("This file has more than " + MAX_ROWS
+                    + " rows. Split it into smaller files, for example one per year.");
+        }
         ColumnMapping mapping = detectHeaders && !table.isEmpty()
                 ? ColumnMapping.detect(table.getFirst()) : ColumnMapping.LEGACY;
         List<ParsedRow> rows = new ArrayList<>();
@@ -95,6 +105,10 @@ public class CsvStatementParser {
             try {
                 LocalDate date = parseDate(columns[mapping.date()].trim());
                 String description = columns[mapping.description()].trim();
+                if (description.length() > MAX_DESCRIPTION) {
+                    // Longer than the column holds; an overlong memo must not fail the whole file.
+                    description = description.substring(0, MAX_DESCRIPTION);
+                }
                 BigDecimal amount = mapping.readAmount(columns);
                 rows.add(new ParsedRow(date, description, amount));
             } catch (DateTimeParseException | NumberFormatException e) {

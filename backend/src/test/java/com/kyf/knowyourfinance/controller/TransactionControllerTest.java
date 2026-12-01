@@ -21,6 +21,8 @@ import java.util.NoSuchElementException;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -267,5 +269,73 @@ class TransactionControllerTest {
         mockMvc.perform(delete("/api/transactions/5/split").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.description").value("WALMART"));
+    }
+
+    private static String transactionJson(String date, String description, String amount) {
+        return "{\"date\":\"" + date + "\",\"description\":\"" + description
+                + "\",\"amount\":" + amount + ",\"type\":\"EXPENSE\"}";
+    }
+
+    @Test
+    void aDescriptionLongerThanTheDatabaseColumnIsRefusedNotAnInternalError() throws Exception {
+        mockMvc.perform(post("/api/transactions").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(transactionJson("2026-09-01", "X".repeat(256), "5.00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.description").exists());
+    }
+
+    @Test
+    void zeroAndNegativeAmountsAreRefused() throws Exception {
+        for (String amount : List.of("0", "-5.00", "0.00")) {
+            mockMvc.perform(post("/api/transactions").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(transactionJson("2026-09-01", "COFFEE", amount)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.amount").exists());
+        }
+    }
+
+    @Test
+    void anAmountTooBigForTheColumnIsRefused() throws Exception {
+        mockMvc.perform(post("/api/transactions").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(transactionJson("2026-09-01", "YACHT", "99999999999999.00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.amount").exists());
+    }
+
+    @Test
+    void aDateTypedWithTooManyDigitsIsRefusedNotAnInternalError() throws Exception {
+        mockMvc.perform(post("/api/transactions").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(transactionJson("+20266-01-01", "COFFEE", "5.00")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/transactions").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(transactionJson("1066-10-14", "COFFEE", "5.00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Choose a date between the years 1900 and 2200."));
+    }
+
+    @Test
+    void listingWithOnlyAStartDateLeavesTheEndOpenInsteadOfIgnoringTheRange() throws Exception {
+        when(transactionRepository.findByUserIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/transactions?start=2026-09-01")).andExpect(status().isOk());
+
+        verify(transactionRepository).findByUserIdAndDateBetween(
+                eq(1L), eq(LocalDate.of(2026, 9, 1)), eq(LocalDate.of(2200, 12, 31)));
+    }
+
+    @Test
+    void listingWithOnlyAnEndDateLeavesTheStartOpen() throws Exception {
+        when(transactionRepository.findByUserIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/transactions?end=2026-09-30")).andExpect(status().isOk());
+
+        verify(transactionRepository).findByUserIdAndDateBetween(
+                eq(1L), eq(LocalDate.of(1900, 1, 1)), eq(LocalDate.of(2026, 9, 30)));
+    }
+
+    @Test
+    void anUnknownPathIsA404AndTheWrongMethodIsA405NotA500() throws Exception {
+        mockMvc.perform(get("/api/transactions/not-a-number/nothing")).andExpect(status().isNotFound());
+        mockMvc.perform(patch("/api/transactions").with(csrf())).andExpect(status().isMethodNotAllowed());
     }
 }
