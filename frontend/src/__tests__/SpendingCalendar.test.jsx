@@ -48,7 +48,10 @@ function renderMarch(transactions, report = { totalIncome: 200, totalExpenses: 0
 }
 
 it("shows every day as empty for a month with no transactions", async () => {
-  renderMarch([{ id: 1, date: "2026-02-10", type: "EXPENSE", amount: 40, description: "February charge" }]);
+  renderMarch([
+    { id: 1, date: "2026-02-10", type: "EXPENSE", amount: 40, description: "February charge" },
+    { id: 2, date: "2026-03-01", type: "INCOME", amount: 200, description: "Payroll" },
+  ]);
 
   await screen.findByRole("heading", { name: "Spending calendar" });
   expect(screen.getAllByRole("button", { name: /^March \d+, no expenses recorded$/ })).toHaveLength(31);
@@ -88,4 +91,11 @@ it("adds a day's amounts in cents and offers a short form for narrow screens", a
   const large = screen.getByRole("button", { name: "March 3, $1,234.86" });
   expect(large.textContent).toContain("$1,234.86");
   expect(large.textContent).toContain("$1.2K");
+});
+
+it("opens on the latest month with data when this month has nothing yet", async () => {
+  renderMarch([{ id: 1, date: "2026-02-10", type: "EXPENSE", amount: 40, description: "February charge" }]);
+
+  expect(await screen.findByText(/so this shows February 2026, your latest month with transactions/)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /^February 10, / })).toBeTruthy();
 });

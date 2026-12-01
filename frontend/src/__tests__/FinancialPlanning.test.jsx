@@ -19,7 +19,7 @@ const rows = [
 it("calculates weekly and daily spending when a balance is provided and goals load", async () => {
   getBudgets.mockResolvedValue([{ category: "DINING", remaining: 50, status: "ON_TRACK" }]);
   render(<FinancialPlanning rows={rows} bills={[]} today="2026-11-27" refreshKey={0} goals={[]} />);
-  expect(screen.getByText(/Yesterday’s recorded spending/)).toHaveTextContent("$20.00");
+  expect(screen.getByText("Spent yesterday").parentElement).toHaveTextContent("$20.00");
 
   fireEvent.change(screen.getByLabelText("Current available cash"), { target: { value: "750" } });
   fireEvent.change(screen.getByLabelText("Additional savings to reserve"), { target: { value: "0" } });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getBudgets } from "../api";
 import { categoryLabel, formatCurrency } from "../utils/format";
+import { displayName } from "../utils/merchant";
 import {
   forecast, goalProgress, safeToSpend, spendingAlerts, spendingCuts, summarizeHistory, toCents, upcomingBills,
 } from "../utils/financialPlanning";
@@ -15,6 +16,8 @@ const SCENARIOS = {
 };
 
 const money = (cents) => formatCurrency(cents / 100);
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (day) => `${MONTHS_SHORT[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 const validAmount = (value) => /^-?\d{1,9}(\.\d{1,2})?$/.test(value);
 
 export default function FinancialPlanning({ rows, bills, today, refreshKey, comparison, goals }) {
@@ -72,19 +75,50 @@ export default function FinancialPlanning({ rows, bills, today, refreshKey, comp
 
   return (
     <section className="panel spending-scenario" aria-labelledby="planning-title">
-      <h2 className="panel-title" id="planning-title">Daily financial briefing</h2>
-      <ul>
-        <li>Yesterday’s recorded spending · {money(history.yesterdaySpending)}</li>
-        <li>Available cash · {enteredBalance === null ? "Enter your balance below" : money(enteredBalance)}</li>
-        {budgets?.length > 0 && <li>Monthly budget balance across categories · {
-          money(budgets.reduce((sum, budget) => sum + toCents(budget.remaining), 0))}</li>}
-        {budgets?.length === 0 && <li>Set category budgets to see your monthly budget balance.</li>}
-        <li>Detected bills due in the next seven days · {upcoming.length
-          ? upcoming.map((bill) => `${bill.description} (${bill.date})`).join(", ") : "None detected"}</li>
-        <li>{alerts.length > 0 ? alerts[0] : "No recent unusual charges or possible duplicates flagged."}</li>
-        {recommendations.length > 0 && <li>Start with {categoryLabel(recommendations[0].category)}.
-          Try trimming {money(recommendations[0].savings)} per month.</li>}
-      </ul>
+      <h2 className="panel-title" id="planning-title">This week at a glance</h2>
+      <div className="briefing">
+        <div className="briefing__tile">
+          <span className="briefing__label">Spent yesterday</span>
+          <span className="briefing__value">{money(history.yesterdaySpending)}</span>
+        </div>
+        <div className="briefing__tile">
+          <span className="briefing__label">Budget left this month</span>
+          {budgets?.length > 0 ? (
+            <span className="briefing__value">
+              {money(budgets.reduce((sum, budget) => sum + toCents(budget.remaining), 0))}
+            </span>
+          ) : (
+            <span className="briefing__hint">No budgets set yet</span>
+          )}
+        </div>
+        <div className="briefing__tile briefing__tile--wide">
+          <span className="briefing__label">
+            Bills due in the next 7 days{upcoming.length > 0 && ` · ${money(upcoming.reduce((sum, bill) => sum + toCents(bill.amount), 0))}`}
+          </span>
+          {upcoming.length === 0 ? (
+            <span className="briefing__hint">None expected</span>
+          ) : (
+            <ul className="briefing__bills">
+              {upcoming.slice(0, 4).map((bill) => (
+                <li key={`${bill.key}-${bill.date}`}>
+                  <span className="briefing__date">{shortDate(bill.date)}</span>
+                  <span className="briefing__name" title={bill.description}>{displayName(bill.description)}</span>
+                  <span className="briefing__amount">{money(toCents(bill.amount))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className={`briefing__tile briefing__tile--wide${alerts.length > 0 ? " briefing__tile--alert" : ""}`}>
+          <span className="briefing__label">{alerts.length > 0 ? "Worth a look" : "Unusual charges"}</span>
+          <span className="briefing__hint">{alerts.length > 0 ? alerts[0] : "Nothing unusual or duplicated lately."}</span>
+          {recommendations.length > 0 && (
+            <span className="briefing__hint">
+              Easiest saving: {categoryLabel(recommendations[0].category)}, about {money(recommendations[0].savings)} a month.
+            </span>
+          )}
+        </div>
+      </div>
       {budgetError && <p role="status">Budget information is temporarily unavailable.</p>}
       <details>
         <summary>Safe to spend and balance forecast</summary>

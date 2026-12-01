@@ -1,5 +1,5 @@
 import { firstName } from "../utils/names";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { getMonthlyReport, getReportRange, listTransactions, listGoals, listSubscriptionDecisions } from "../api";
 import RecurringBills from "./RecurringBills";
 import SavingsGoals from "./SavingsGoals";
@@ -8,6 +8,7 @@ import MonthlyReportExport from "./MonthlyReportExport";
 import FinancialPlanning from "./FinancialPlanning";
 import DebtPayoffPlanner from "./DebtPayoffPlanner";
 import MonthStory from "./MonthStory";
+import { displayName } from "../utils/merchant";
 import FirstRunChecklist from "./FirstRunChecklist";
 import { detectRecurring } from "../utils/recurring";
 import { categoryLabel, formatCurrency, formatDayCellCurrency, formatPercent } from "../utils/format";
@@ -51,6 +52,8 @@ function startOfMonthInput(date) {
 function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClick, onSampleLoaded, onBudgetsClick, onViewTransactions }) {
   const now = useMemo(() => new Date(), []);
   const [periodType, setPeriodType] = useState("this");
+  const periodChosen = useRef(false);
+  const [jumpedToLatest, setJumpedToLatest] = useState(false);
   const [customYear, setCustomYear] = useState(now.getFullYear());
   const [customMonth, setCustomMonth] = useState(now.getMonth() + 1);
   const [rangeStart, setRangeStart] = useState(
@@ -139,6 +142,18 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
         const sorted = [...all].sort((a, b) => new Date(b.date) - new Date(a.date));
         setRecent(sorted.slice(0, 5));
         setAllTransactions(all);
+        // Statements usually arrive after a month ends, so "this month" is
+        // often empty. Open on the latest month that has data instead of an
+        // empty page, unless the person already picked a period.
+        const latest = sorted[0]?.date;
+        const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        if (latest && !periodChosen.current && latest.slice(0, 7) < thisMonth &&
+            !all.some((row) => String(row.date).startsWith(thisMonth))) {
+          setCustomYear(Number(latest.slice(0, 4)));
+          setCustomMonth(Number(latest.slice(5, 7)));
+          setPeriodType("customMonth");
+          setJumpedToLatest(true);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -237,46 +252,37 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
         />
       )}
 
-      {resolved.kind === "month" && !recentLoading && allTransactions.length > 0 && (
-        <MonthStory rows={allTransactions} year={resolved.year} month={resolved.month} refreshKey={refreshKey} />
-      )}
-
-      {!recentLoading && allTransactions.length > 0 && <FinancialPlanning
-        rows={allTransactions}
-        bills={billForecast}
-        today={today}
-        goals={goals}
-        refreshKey={refreshKey}
-        comparison={resolved.kind === "month" && !loading && !error ? report : null}
-      />}
-
-      <DebtPayoffPlanner />
-
-      {planningLoadFailed && <p role="status">Saved goals or subscription reviews could not be loaded.</p>}
-
       <PeriodSelector
         periodType={periodType}
-        onChange={setPeriodType}
+        onChange={(next) => { periodChosen.current = true; setJumpedToLatest(false); setPeriodType(next); }}
         customYear={customYear}
         customMonth={customMonth}
-        onCustomYear={setCustomYear}
-        onCustomMonth={setCustomMonth}
+        onCustomYear={(value) => { periodChosen.current = true; setJumpedToLatest(false); setCustomYear(value); }}
+        onCustomMonth={(value) => { periodChosen.current = true; setJumpedToLatest(false); setCustomMonth(value); }}
         rangeStart={rangeStart}
         rangeEnd={rangeEnd}
         onRangeStart={setRangeStart}
         onRangeEnd={setRangeEnd}
       />
 
+      {jumpedToLatest && (
+        <p className="muted period-note" role="status">
+          Nothing is recorded for this month yet, so this shows {periodLabel}, your latest month with transactions.
+        </p>
+      )}
+
       {loading && <p className="muted" role="status">Loading your overview...</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       {report && !loading && !hasAnyTransactions && (
         <EmptyState
-          title="No transactions yet"
-          message="Upload a statement or add your first transaction to start understanding your finances."
+          title={allTransactions.length > 0 ? `Nothing recorded for ${periodLabel}` : "No transactions yet"}
+          message={allTransactions.length > 0
+            ? "Pick another month above, or upload the statement for this one."
+            : "Upload a statement or add your first transaction to start understanding your finances."}
           onUploadClick={onUploadClick}
           onAddClick={onAddClick}
-          extra={onSampleLoaded ? <SampleDataButton onLoaded={onSampleLoaded} /> : null}
+          extra={onSampleLoaded && allTransactions.length === 0 ? <SampleDataButton onLoaded={onSampleLoaded} /> : null}
         />
       )}
 
@@ -357,7 +363,7 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
                 {recent.map((t) => (
                   <li key={t.id} className="recent-list__item">
                     <div className="recent-list__main">
-                      <span className="recent-list__desc">{t.description}</span>
+                      <span className="recent-list__desc" title={t.description}>{displayName(t.description)}</span>
                       <span className="recent-list__meta">
                         {categoryLabel(t.category)} · {t.date}
                       </span>
@@ -405,6 +411,19 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
           )}
         </>
       )}
+      {resolved.kind === "month" && !recentLoading && allTransactions.length > 0 && (
+        <MonthStory rows={allTransactions} year={resolved.year} month={resolved.month} refreshKey={refreshKey} />
+      )}
+      {!recentLoading && allTransactions.length > 0 && <FinancialPlanning
+        rows={allTransactions}
+        bills={billForecast}
+        today={today}
+        goals={goals}
+        refreshKey={refreshKey}
+        comparison={resolved.kind === "month" && !loading && !error ? report : null}
+      />}
+      <DebtPayoffPlanner />
+      {planningLoadFailed && <p role="status">Saved goals or subscription reviews could not be loaded.</p>}
       {goals !== null && <div id="goals-anchor"><SavingsGoals goals={goals} today={today}
         monthlyCashFlow={monthlyCashFlow} onChange={setGoals} /></div>}
     </div>

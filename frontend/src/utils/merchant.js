@@ -45,3 +45,25 @@ export function countOthers(transactions, pattern, category, excludeId) {
       (t.category ?? "OTHER") !== category
   ).length;
 }
+
+/**
+ * A short, readable name for a bank description, for display only. Bank
+ * lines like "Recurring Payment authorized on 11/01 Marshall Area Ymca
+ * Marshallareay MN S346305782840448 Card 6067" become "Marshall Area Ymca".
+ * The stored description is never changed.
+ */
+export function displayName(description) {
+  const text = String(description || "")
+    .replace(/\b(recurring payment|purchase|payment|purchase return)\s+authorized on\s+\d{1,2}\/\d{1,2}\b/gi, " ")
+    .replace(/\bcard\s+\d{4}\b/gi, " ")
+    .replace(/\[redacted\]/gi, " ")
+    .replace(/\b[A-Z]?\d{6,}\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Drop a trailing "City ST" style location when the name before it survives.
+  const words = text.split(" ");
+  const stateAt = words.findIndex((word, index) => index >= 1 && /^[A-Z]{2}$/.test(word));
+  const kept = stateAt < 1 ? words : words.slice(0, stateAt >= 3 ? stateAt - 1 : stateAt);
+  const name = kept.join(" ");
+  return name || String(description || "").trim();
+}
