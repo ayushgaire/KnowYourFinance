@@ -326,14 +326,16 @@ function TransactionList({ refreshKey, onUploadClick, onAddClick }) {
   const hasActiveFilters =
     search || categoryFilter !== "ALL" || typeFilter !== "ALL" || startDate || endDate;
 
-  function SortButton({ field, label }) {
+  // A plain function, not a component: a component declared here is a new type on every render,
+  // so React rebuilt the button each time and keyboard focus fell off it after sorting.
+  function sortButton(field, label) {
     const active = sortBy === field;
     return (
       <button
         type="button"
         className={`sort-btn${active ? " sort-btn--active" : ""}`}
         onClick={() => toggleSort(field)}
-        aria-label={`Sort by ${label}, ${active && sortDir === "asc" ? "currently ascending" : "currently descending"}`}
+        aria-label={`Sort by ${label}, ${!active ? "not sorted" : sortDir === "asc" ? "currently ascending" : "currently descending"}`}
       >
         {label}
         {active && (
@@ -511,11 +513,11 @@ function TransactionList({ refreshKey, onUploadClick, onAddClick }) {
           <table className="transactions-table">
             <thead>
               <tr>
-                <th><SortButton field="date" label="Date" /></th>
+                <th>{sortButton("date", "Date")}</th>
                 <th>Description</th>
                 <th>Category</th>
                 <th>Type</th>
-                <th className="amount-col"><SortButton field="amount" label="Amount" /></th>
+                <th className="amount-col">{sortButton("amount", "Amount")}</th>
                 <th className="actions-col">Actions</th>
               </tr>
             </thead>

@@ -6,10 +6,12 @@ import com.kyf.knowyourfinance.dto.MonthlyReportResponse;
 import com.kyf.knowyourfinance.dto.MonthlySummary;
 import com.kyf.knowyourfinance.service.DashboardService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +28,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/dashboard")
 public class DashboardController {
+
+    private static final int MIN_YEAR = 1900;
+    private static final int MAX_YEAR = 2200;
 
     private final DashboardService dashboardService;
 
@@ -46,6 +51,7 @@ public class DashboardController {
             @AuthenticationPrincipal AccountPrincipal account,
             @RequestParam int year,
             @RequestParam int month) {
+        requireMonth(year, month);
         Long userId = account.ownerId();
         return dashboardService.getMonthlyReport(userId, year, month);
     }
@@ -62,6 +68,7 @@ public class DashboardController {
             @AuthenticationPrincipal AccountPrincipal account,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        requireRange(start, end);
         Long userId = account.ownerId();
         return dashboardService.getReportForRange(userId, start, end);
     }
@@ -80,7 +87,25 @@ public class DashboardController {
             @RequestParam int year,
             @RequestParam int month,
             @RequestParam(defaultValue = "6") int monthsBack) {
+        requireMonth(year, month);
         Long userId = account.ownerId();
         return dashboardService.getTrends(userId, year, month, monthsBack);
+    }
+
+    private static void requireMonth(int year, int month) {
+        if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choose a month from 1 to 12 and a year from " + MIN_YEAR + " to " + MAX_YEAR + ".");
+        }
+    }
+
+    private static void requireRange(LocalDate start, LocalDate end) {
+        if (start.getYear() < MIN_YEAR || end.getYear() > MAX_YEAR) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choose dates between the years " + MIN_YEAR + " and " + MAX_YEAR + ".");
+        }
+        if (end.isBefore(start)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end date comes before the start date.");
+        }
     }
 }

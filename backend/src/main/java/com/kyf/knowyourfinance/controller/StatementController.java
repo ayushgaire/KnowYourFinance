@@ -5,7 +5,10 @@ import com.kyf.knowyourfinance.auth.AccountPrincipal;
 import com.kyf.knowyourfinance.dto.BatchImportResponse;
 import com.kyf.knowyourfinance.dto.StatementImportResponse;
 import com.kyf.knowyourfinance.service.StatementImportService;
+import com.kyf.knowyourfinance.service.StatementRejectedException;
 import com.kyf.knowyourfinance.service.UnsupportedFileTypeException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,6 +38,8 @@ public class StatementController {
 
     /** The most statements one request may carry (for example a year of monthly statements). */
     public static final int MAX_FILES_PER_UPLOAD = 12;
+
+    private static final Logger log = LoggerFactory.getLogger(StatementController.class);
 
     private final StatementImportService statementImportService;
 
@@ -118,9 +123,11 @@ public class StatementController {
                 StatementImportResponse response = statementImportService.importFile(
                         file.getInputStream(), name, userId, !preview);
                 results.add(new BatchImportResponse.FileResult(name, true, null, response));
-            } catch (UnsupportedFileTypeException e) {
+            } catch (UnsupportedFileTypeException | StatementRejectedException e) {
                 results.add(new BatchImportResponse.FileResult(name, false, e.getMessage(), null));
             } catch (Exception e) {
+                // Keep the cause in the log (never the file's contents) so a failing file can be diagnosed.
+                log.warn("Statement \"{}\" could not be read: {}", name, e.toString());
                 // A damaged file or a workbook we cannot open. The details
                 // stay out of the message; the user just needs to know this
                 // one file did not work.

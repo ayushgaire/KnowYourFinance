@@ -1,14 +1,31 @@
 const API_BASE = "/api";
 
-async function apiFetch(url, options = {}, { notifyExpiry = true } = {}) {
+// A request that never answers would leave a spinner on screen forever.
+export const REQUEST_TIMEOUT_MS = 30_000;
+export const UPLOAD_TIMEOUT_MS = 120_000;
+const TIMED_OUT = "The request took too long. Check your connection and try again.";
+
+/** fetch that gives up after `timeout` milliseconds and says so in plain words. */
+async function timedFetch(url, options, timeout) {
+  const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout
+    ? AbortSignal.timeout(timeout) : undefined;
+  try {
+    return await fetch(url, signal ? { ...options, signal } : options);
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") throw new Error(TIMED_OUT);
+    throw error;
+  }
+}
+
+async function apiFetch(url, options = {}, { notifyExpiry = true, timeout = REQUEST_TIMEOUT_MS } = {}) {
   const headers = new Headers(options.headers);
   if (options.method && options.method !== "GET") {
-    const response = await fetch(`${API_BASE}/auth/csrf`, { cache: "no-store" });
+    const response = await timedFetch(`${API_BASE}/auth/csrf`, { cache: "no-store" }, REQUEST_TIMEOUT_MS);
     if (!response.ok) throw new Error("Could not secure this request. Try again.");
     const { token, headerName } = await response.json();
     headers.set(headerName, token);
   }
-  const response = await fetch(url, { ...options, headers, cache: "no-store" });
+  const response = await timedFetch(url, { ...options, headers, cache: "no-store" }, timeout);
   if (notifyExpiry && response.status === 401) {
     window.dispatchEvent(new Event("kyf-session-expired"));
   }
@@ -114,7 +131,8 @@ export async function uploadStatements(files, { preview = false } = {}) {
     {
       method: "POST",
       body: formData,
-    }
+    },
+    { timeout: UPLOAD_TIMEOUT_MS }
   );
 
   if (!response.ok) {

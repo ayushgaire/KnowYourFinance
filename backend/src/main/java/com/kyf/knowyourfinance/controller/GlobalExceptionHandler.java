@@ -1,14 +1,22 @@
 package com.kyf.knowyourfinance.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,6 +38,8 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /**
      * Fires when @Valid on a request body (e.g. TransactionController's
@@ -84,7 +94,8 @@ public class GlobalExceptionHandler {
     }
 
     /** The caller's request was wrong in a way we can explain, such as too many files. */
-    @ExceptionHandler({BadUploadException.class, com.kyf.knowyourfinance.service.UnsupportedFileTypeException.class})
+    @ExceptionHandler({BadUploadException.class, com.kyf.knowyourfinance.service.UnsupportedFileTypeException.class,
+            com.kyf.knowyourfinance.service.StatementRejectedException.class})
     public ResponseEntity<Map<String, Object>> handleBadUpload(RuntimeException ex) {
         return ResponseEntity.badRequest().body(errorBody(ex.getMessage(), null));
     }
@@ -99,8 +110,46 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(errorBody("Malformed request.", null));
     }
 
+    /** A required upload part (the "file" field) was left out of the request. */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingPart(MissingServletRequestPartException ex) {
+        return ResponseEntity.badRequest().body(errorBody(
+                "Missing part of the request: " + ex.getRequestPartName(), null));
+    }
+
+    /** A date or month that the calendar cannot represent, such as month 13. */
+    @ExceptionHandler(DateTimeException.class)
+    public ResponseEntity<Map<String, Object>> handleBadDate(DateTimeException ex) {
+        return ResponseEntity.badRequest().body(errorBody("That date is not valid.", null));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleWrongMethod(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(errorBody("That action is not allowed here.", null));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleWrongMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(errorBody("That kind of content is not supported.", null));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorBody("Not found.", null));
+    }
+
+    /** Two requests changed the same row at once; the person can reload and try again. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(DataIntegrityViolationException ex) {
+        log.warn("A database constraint refused a change: {}", ex.getMostSpecificCause().getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorBody(
+                "This changed in another request, or a value was too long. Reload and try again.", null));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex) {
+        // The person only sees a generic message, so the real cause has to land in the log.
+        log.error("Unhandled error", ex);
         return ResponseEntity.internalServerError().body(errorBody(
                 "Something went wrong processing the request", null));
     }

@@ -130,6 +130,10 @@ public final class StatementTableReader {
             }
             Sheet sheet = workbook.getSheetAt(0);
             int lastRow = sheet.getLastRowNum();
+            if (lastRow > CsvStatementParser.MAX_ROWS) {
+                throw new StatementRejectedException("This sheet has more than " + CsvStatementParser.MAX_ROWS
+                        + " rows. Split it into smaller files, for example one per year.");
+            }
             for (int r = 0; r <= lastRow; r++) {
                 Row row = sheet.getRow(r);
                 if (row == null || row.getLastCellNum() <= 0) {

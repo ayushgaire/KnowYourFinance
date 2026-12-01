@@ -3,7 +3,9 @@ package com.kyf.knowyourfinance.repository;
 import java.util.Optional;
 import com.kyf.knowyourfinance.model.Transaction;
 import com.kyf.knowyourfinance.model.TransactionType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -55,14 +57,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByUserId(Long userId);
 
     List<Transaction> findByUserIdAndSplitGroup(Long userId, String splitGroup);
-
-    /**
-     * Same idea, but also filtering by INCOME vs EXPENSE. Useful for
-     * "total income this month" vs "total expenses this month" separately,
-     * rather than fetching everything and splitting it apart in Java.
-     */
-    List<Transaction> findByUserIdAndTypeAndDateBetween(
-            Long userId, TransactionType type, LocalDate start, LocalDate end);
 
     /**
      * This one goes further than a derived query can: we don't want the
@@ -121,16 +115,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     }
 
     /**
-     * Powers duplicate-import detection (StatementImportService): if a
-     * transaction with this exact user/date/description/amount/type
-     * already exists, re-importing the same statement should skip it
-     * instead of creating a second copy. A derived query again - the
-     * method name alone tells Spring Data JPA the whole WHERE clause.
-     * `existsBy...` is more efficient than a `findBy...` here because it
-     * can stop as soon as it finds one match instead of loading a full
-     * Transaction.
-     */
-    /**
      * One row per (month, income/expense) for a whole span of months. The
      * trends chart used to run two queries for every month it drew, so a
      * six month chart cost twelve round trips to the database. This asks
@@ -171,6 +155,25 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query("DELETE FROM Transaction t WHERE t.userId = :userId")
     int deleteAllForUser(@Param("userId") Long userId);
     Optional<Transaction> findByIdAndUserId(Long id, Long userId);
+
+    /**
+     * The same lookup, but the row is locked until the transaction ends, so
+     * two requests that change one transaction (a double-clicked split, a
+     * split racing a join) take turns instead of both reading the old state.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Transaction t WHERE t.id = :id AND t.userId = :userId")
+    Optional<Transaction> lockByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    /**
+     * Holds a per-user lock until the surrounding transaction ends. An import
+     * checks for duplicates before it saves, so without this two overlapping
+     * uploads of the same statement (two tabs, a retry) both see "nothing
+     * there yet" and save every row twice. The cast gives the void result a
+     * type Spring Data can read.
+     */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(:userId) AS text)", nativeQuery = true)
+    String lockUserImports(@Param("userId") long userId);
 
     @Modifying
     @Query("DELETE FROM Transaction t WHERE t.id = :id AND t.userId = :userId")

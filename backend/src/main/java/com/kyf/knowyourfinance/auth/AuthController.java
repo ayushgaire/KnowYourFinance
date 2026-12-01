@@ -186,10 +186,12 @@ public class AuthController {
      * is returned to be saved. A wrong email and a wrong code look the same.
      */
     @PostMapping("/reset-password")
+    @org.springframework.transaction.annotation.Transactional
     public RecoveryView resetPassword(@Valid @RequestBody PasswordReset reset, HttpServletRequest request) {
         rateLimiter.check(request.getRemoteAddr());
         checkNewPassword(reset.newPassword());
-        Account account = accounts.findByEmail(reset.normalizedEmail()).orElse(null);
+        // Lock the row so two requests with the same one-time code cannot both pass the check below.
+        Account account = accounts.lockByEmail(reset.normalizedEmail()).orElse(null);
         String stored = account == null || account.recoveryHash() == null ? dummyHash : account.recoveryHash();
         boolean valid = passwords.matches(RecoveryCodes.normalize(reset.recoveryCode()), stored);
         if (!valid || account == null || account.recoveryHash() == null) {
