@@ -111,40 +111,6 @@ export function upcomingBills(bills, today, days) {
   return upcoming.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function safeToSpend({ balance, reserve, budgets, bills, month }) {
-  const billTotal = bills.reduce((sum, bill) => sum + toCents(bill.amount), 0);
-  const budgetTotal = budgets.reduce((sum, budget) => {
-    const overlapping = bills.filter((bill) => bill.category === budget.category && bill.date.startsWith(month))
-      .reduce((total, bill) => total + toCents(bill.amount), 0);
-    return sum + Math.max(0, toCents(budget.remaining) - overlapping);
-  }, 0);
-  return { billTotal, budgetTotal, available: Math.max(0, balance - reserve - billTotal - budgetTotal) };
-}
-
-export function forecast(history, balance, bills, rows, today) {
-  if (history.observedDays < 60) return [];
-  const knownBills = new Set(bills.filter((bill) => bill.nextDate >= today).map((bill) => bill.key));
-  const start = shiftDay(today, -90);
-  const historicalBills = rows.filter((row) => row.type === "EXPENSE" && row.category !== "TRANSFER" &&
-      row.date >= start && row.date < today && knownBills.has(normalizeDescription(row.description)))
-    .reduce((total, row) => total + toCents(row.amount), 0);
-  const dailyNet = (history.recentIncome - Math.max(0, history.recentExpenses - historicalBills)) /
-    history.observedDays;
-  const scheduled = upcomingBills(bills, today, 90);
-  let projected = balance;
-  let lowest = balance;
-  const points = [];
-  for (let day = 1; day <= 90; day += 1) {
-    const billDay = shiftDay(today, day - 1);
-    const billsDue = scheduled.filter((bill) => bill.date === billDay)
-      .reduce((sum, bill) => sum + toCents(bill.amount), 0);
-    projected += dailyNet - billsDue;
-    lowest = Math.min(lowest, projected);
-    if (day % 30 === 0) points.push({ day, balance: Math.round(projected), shortage: lowest < 0 });
-  }
-  return points;
-}
-
 export function spendingAlerts(rows, today) {
   const start = shiftDay(today, -90);
   const recent = shiftDay(today, -6);
