@@ -2840,3 +2840,84 @@
 .upload-warning p {
   margin: 0;
 }
+
+/* Dashboard "This week at a glance" tiles: numbers first, words second. */
+.briefing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2, 12px);
+  margin: 12px 0 16px;
+}
+.briefing__tile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.briefing__tile--alert {
+  background: var(--color-warning-soft);
+  border-color: transparent;
+}
+.briefing__label {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.briefing__value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.briefing__hint {
+  color: var(--color-text);
+  font-size: 0.92rem;
+}
+.briefing__bills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.briefing__bills li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.briefing__date {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-accent-text);
+  background: var(--color-surface-soft);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  min-width: 52px;
+  text-align: center;
+}
+.briefing__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.briefing__amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.period-note {
+  margin: 4px 0 0;
+}
+@media (max-width: 640px) {
+  .briefing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .briefing__value {
+    font-size: 1.35rem;
+  }
+}

@@ -1,3 +1,4 @@
+import { displayName } from "../utils/merchant";
 import { useState } from "react";
 import { saveSubscriptionDecision } from "../api";
 import SubscriptionRenewalCalendar from "./SubscriptionRenewalCalendar";
@@ -55,13 +56,13 @@ export default function RecurringBills({ bills, today, decisions, onDecision }) 
             return (
               <li key={bill.key} className="recent-list__item">
                 <div className="recent-list__main">
-                  <span className="recent-list__desc">{bill.description}</span>
+                  <span className="recent-list__desc" title={bill.description}>{displayName(bill.description)}</span>
                   <span className="recent-list__meta">
                     {categoryLabel(bill.category)} · seen in {bill.count} months
                     {bill.category === "SUBSCRIPTIONS" && ` · ${formatCurrency(bill.amount * 12)} annualized`}
                   </span>
                   {bill.category === "SUBSCRIPTIONS" && decisions && <label>
-                    Review {bill.description}{" "}
+                    Review {displayName(bill.description)}{" "}
                     <select value={decisions[bill.key] || ""} disabled={busy}
                       onChange={(event) => review(bill.key, event.target.value)}>
                       <option value="" disabled>Needs review</option>
