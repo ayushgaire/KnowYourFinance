@@ -128,11 +128,11 @@ function UploadStatement({ onImported }) {
     }
     if (kept.length === 0) {
       setFiles([]);
-      setError(pdfProblems.join(" "));
+      setError(pdfProblems.join("\n"));
       setStage("error");
       return;
     }
-    if (pdfProblems.length > 0) setNotice([tooMany, ...pdfProblems].filter(Boolean).join(" "));
+    if (pdfProblems.length > 0) setNotice([tooMany, ...pdfProblems].filter(Boolean).join("\n"));
     setFiles(kept);
     try {
       const response = await uploadStatements(kept, { preview: true });
@@ -269,7 +269,7 @@ function UploadStatement({ onImported }) {
             }}
           />
           {stage === "error" && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" style={{ whiteSpace: "pre-line" }}>
               <AlertIcon width={16} height={16} aria-hidden="true" /> {error}
             </p>
           )}
@@ -321,7 +321,7 @@ function UploadStatement({ onImported }) {
         <div className="panel upload-result">
           <h2 className="panel-title">Review before saving</h2>
           <p className="muted">Nothing has been saved yet. Check this looks right first.</p>
-          {notice && <p className="upload-notice" role="status">{notice}</p>}
+          {notice && <p className="upload-notice" role="status" style={{ whiteSpace: "pre-line" }}>{notice}</p>}
 
           <FileResults files={preview.files} doneLabel="Found" />
 
