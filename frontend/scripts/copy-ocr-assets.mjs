@@ -18,6 +18,16 @@ const files = [
   ["@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", "eng.traineddata.gz"],
 ];
 
+// The PDF reader's worker is copied under a .js name so nginx serves it with
+// a script content type, which browsers require for module workers.
+const pdfOut = join(root, "public", "pdf");
+const pdfWorker = join(modules, "pdfjs-dist/build/pdf.worker.min.mjs");
+if (!existsSync(pdfWorker)) {
+  throw new Error("Missing pdfjs-dist. Run npm install first.");
+}
+mkdirSync(pdfOut, { recursive: true });
+copyFileSync(pdfWorker, join(pdfOut, "pdf.worker.min.js"));
+
 mkdirSync(out, { recursive: true });
 for (const [from, to] of files) {
   const source = join(modules, from);

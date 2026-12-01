@@ -112,9 +112,10 @@ export async function uploadStatement(file, { preview = false } = {}) {
 // year of monthly statements. The backend enforces the same limit.
 export const MAX_UPLOAD_FILES = 12;
 
-// File types the backend can read. Used for the file picker's filter and
+// File types the upload page accepts. PDFs are turned into rows in the
+// browser first (see utils/pdfStatement.js); the backend reads the rest. Used for the file picker's filter and
 // for the text on the upload page.
-export const ACCEPTED_EXTENSIONS = [".csv", ".tsv", ".txt", ".xlsx"];
+export const ACCEPTED_EXTENSIONS = [".csv", ".tsv", ".txt", ".xlsx", ".pdf"];
 
 /**
  * Uploads up to 12 statements in one request. Returns the backend's
