@@ -418,9 +418,7 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
         rows={allTransactions}
         bills={billForecast}
         today={today}
-        goals={goals}
         refreshKey={refreshKey}
-        comparison={resolved.kind === "month" && !loading && !error ? report : null}
       />}
       <DebtPayoffPlanner />
       {planningLoadFailed && <p role="status">Saved goals or subscription reviews could not be loaded.</p>}
