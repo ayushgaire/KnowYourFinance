@@ -204,9 +204,10 @@ export function rowsToCsv(rows) {
 export async function readPdfLines(file) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdf/pdf.worker.min.js";
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   let doc;
   try {
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    doc = await task.promise;
   } catch (err) {
     if (err?.name === "PasswordException") {
       throw new Error("This PDF is password protected. Open it, save an unlocked copy, and upload that.");
@@ -214,12 +215,16 @@ export async function readPdfLines(file) {
     throw new Error("This PDF could not be opened. It may be damaged.");
   }
   const lines = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    const page = await doc.getPage(n);
-    const content = await page.getTextContent();
-    lines.push(...groupIntoLines(content.items));
+  try {
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      lines.push(...groupIntoLines(content.items));
+    }
+  } finally {
+    // Frees the worker. A failure here must never lose the text already read.
+    await Promise.resolve().then(() => task.destroy()).catch(() => {});
   }
-  await doc.destroy();
   return lines;
 }
 
