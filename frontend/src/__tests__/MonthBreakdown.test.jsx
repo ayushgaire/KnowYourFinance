@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import MonthBreakdown from "../components/MonthBreakdown";
-import { monthBreakdown } from "../utils/monthBreakdown";
+import { monthBreakdown, rangeBreakdown } from "../utils/monthBreakdown";
 
 const rows = [
   { id: 1, date: "2026-04-02", type: "INCOME", category: "INCOME", amount: 2450, description: "PAYROLL" },
@@ -24,11 +24,26 @@ describe("month breakdown", () => {
   });
 
   it("opens a category to show its transactions", () => {
-    render(<MonthBreakdown transactions={rows} year={2026} month={4} onClose={() => {}} />);
+    render(<MonthBreakdown transactions={rows} from={{ year: 2026, month: 4 }} to={{ year: 2026, month: 4 }} onClose={() => {}} />);
     expect(screen.getByRole("heading", { name: "What made up April 2026" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Dining/ }));
     expect(screen.getByText("Chipotle 2231")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /1 transfer .* not counted/ }));
     expect(screen.getByText("Online Transfer to Card")).toBeTruthy();
+  });
+});
+
+describe("a run of months", () => {
+  it("adds up every month in the range and shows the monthly average", () => {
+    const data = rangeBreakdown(rows, "2026-03", "2026-04");
+    expect(data.expenses.total).toBe(3061.5);
+    render(<MonthBreakdown transactions={rows} from={{ year: 2026, month: 3 }} to={{ year: 2026, month: 4 }} onClose={() => {}} />);
+    expect(screen.getByRole("heading", { name: "What made up March to April 2026" })).toBeTruthy();
+    expect(screen.getByText(/Per month on average/).textContent).toContain("$1,530.75");
+  });
+
+  it("names a range that crosses years in full", () => {
+    render(<MonthBreakdown transactions={rows} from={{ year: 2025, month: 12 }} to={{ year: 2026, month: 4 }} onClose={() => {}} />);
+    expect(screen.getByRole("heading", { name: "What made up December 2025 to April 2026" })).toBeTruthy();
   });
 });

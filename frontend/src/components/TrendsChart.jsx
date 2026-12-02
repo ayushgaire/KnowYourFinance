@@ -90,12 +90,31 @@ function TrendsChart({ refreshKey, transactions = [] }) {
 
   // Clicking a bar or a point opens that month's breakdown. Recharts passes
   // the index of the month under the pointer.
+  // `selected` holds the first and last chart positions of the chosen
+  // period; one month is a period where both are the same. Positions are
+  // clamped in case the chart has fewer months after new data loads.
+  const last = chartData.length - 1;
+  const range = selected && last >= 0
+    ? { from: Math.min(selected.from, last), to: Math.min(selected.to, last) }
+    : null;
   const pick = (state) => {
     const index = Number(state?.activeIndex ?? state?.activeTooltipIndex);
-    const point = Number.isInteger(index) ? chartData[index] : null;
-    if (point) setSelected({ year: point.year, month: point.month });
+    if (Number.isInteger(index) && chartData[index]) setSelected({ from: index, to: index });
   };
-  const isSelected = (m) => selected && selected.year === m.year && selected.month === m.month;
+  const chooseMonth = (index, extend) => {
+    if (extend && range) {
+      setSelected({ from: Math.min(range.from, index), to: Math.max(range.from, index) });
+    } else if (range && range.from === index && range.to === index) {
+      setSelected(null);
+    } else {
+      setSelected({ from: index, to: index });
+    }
+  };
+  const allChosen = range && range.from === 0 && range.to === last;
+  const chipClass = (index) => {
+    if (!range || index < range.from || index > range.to) return "chip";
+    return range.from === range.to || index === range.from || index === range.to ? "chip chip--active" : "chip chip--inrange";
+  };
 
   if (loading) return <p className="muted">Loading trends...</p>;
   if (error) return <p className="error">{error}</p>;
@@ -175,28 +194,69 @@ function TrendsChart({ refreshKey, transactions = [] }) {
 
       {hasAnyData && (
         <div className="breakdown-picker">
-          <span className="muted">Click a month on either chart, or pick one here, to see the transactions behind it:</span>
+          <span className="muted">
+            Click a month on either chart, or pick months here, to see the transactions behind them.
+            Shift-click a second month to choose everything in between.
+          </span>
           <div className="breakdown-picker__months">
-            {chartData.map((m) => (
+            <button
+              type="button"
+              className={`chip${allChosen ? " chip--active" : ""}`}
+              aria-pressed={Boolean(allChosen)}
+              onClick={() => setSelected(allChosen ? null : { from: 0, to: last })}
+            >
+              All months
+            </button>
+            {chartData.map((m, index) => (
               <button
                 key={`${m.year}-${m.month}`}
                 type="button"
-                className={`chip${isSelected(m) ? " chip--active" : ""}`}
-                aria-pressed={Boolean(isSelected(m))}
-                onClick={() => setSelected(isSelected(m) ? null : { year: m.year, month: m.month })}
+                className={chipClass(index)}
+                aria-pressed={Boolean(range && index >= range.from && index <= range.to)}
+                onClick={(event) => chooseMonth(index, event.shiftKey)}
               >
                 {m.label}
               </button>
             ))}
           </div>
+          {range && last > 0 && (
+            <div className="breakdown-range">
+              <label>
+                <span>From <strong>{chartData[range.from].label}</strong></span>
+                <input
+                  type="range"
+                  min={0}
+                  max={last}
+                  value={range.from}
+                  onChange={(event) => {
+                    const from = Number(event.target.value);
+                    setSelected({ from, to: Math.max(from, range.to) });
+                  }}
+                />
+              </label>
+              <label>
+                <span>To <strong>{chartData[range.to].label}</strong></span>
+                <input
+                  type="range"
+                  min={0}
+                  max={last}
+                  value={range.to}
+                  onChange={(event) => {
+                    const to = Number(event.target.value);
+                    setSelected({ from: Math.min(range.from, to), to });
+                  }}
+                />
+              </label>
+            </div>
+          )}
         </div>
       )}
 
-      {selected && (
+      {range && (
         <MonthBreakdown
           transactions={transactions}
-          year={selected.year}
-          month={selected.month}
+          from={chartData[range.from]}
+          to={chartData[range.to]}
           onClose={() => setSelected(null)}
         />
       )}
