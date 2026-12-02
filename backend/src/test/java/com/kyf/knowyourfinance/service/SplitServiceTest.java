@@ -39,7 +39,7 @@ class SplitServiceTest {
         walmart = new Transaction(LocalDate.of(2026, 9, 3), "WALMART SUPERCENTER",
                 new BigDecimal("200.00"), TransactionType.EXPENSE, TransactionCategory.GROCERIES, 1L);
         ReflectionTestUtils.setField(walmart, "id", 5L);
-        when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(walmart));
+        when(repository.lockByIdAndUserId(5L, 1L)).thenReturn(Optional.of(walmart));
         when(repository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
         when(repository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -146,7 +146,7 @@ class SplitServiceTest {
 
     @Test
     void aMissingTransactionIsReportedAsNotFound() {
-        when(repository.findByIdAndUserId(404L, 1L)).thenReturn(Optional.empty());
+        when(repository.lockByIdAndUserId(404L, 1L)).thenReturn(Optional.empty());
 
         assertThrows(NoSuchElementException.class, () -> service.split(1L, 404L, twoLines()));
         assertThrows(NoSuchElementException.class, () -> service.join(1L, 404L));
@@ -154,7 +154,7 @@ class SplitServiceTest {
 
     @Test
     void anotherUsersTransactionIsReportedAsNotFound() {
-        when(repository.findByIdAndUserId(5L, 2L)).thenReturn(Optional.empty());
+        when(repository.lockByIdAndUserId(5L, 2L)).thenReturn(Optional.empty());
 
         assertThrows(NoSuchElementException.class, () -> service.split(2L, 5L, twoLines()));
         assertThrows(NoSuchElementException.class, () -> service.join(2L, 5L));
@@ -179,5 +179,27 @@ class SplitServiceTest {
     @Test
     void joiningAnOrdinaryTransactionIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> service.join(1L, 5L));
+    }
+
+    @Test
+    void amountsWithMoreThanTwoDecimalPlacesAreRefused() {
+        SplitRequest request = new SplitRequest(List.of(
+                new Part(new BigDecimal("80.005"), TransactionCategory.GROCERIES, "Food"),
+                new Part(new BigDecimal("119.995"), TransactionCategory.SHOPPING, "TV")));
+
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> service.split(1L, 5L, request));
+
+        assertTrue(refused.getMessage().contains("two decimal places"));
+        verify(repository, never()).saveAll(any());
+    }
+
+    @Test
+    void trailingZerosAreNotMistakenForExtraDecimalPlaces() {
+        SplitRequest request = new SplitRequest(List.of(
+                new Part(new BigDecimal("80.0000"), TransactionCategory.GROCERIES, "Food"),
+                new Part(new BigDecimal("120.00"), TransactionCategory.SHOPPING, "TV")));
+
+        assertEquals(2, service.split(1L, 5L, request).size());
     }
 }

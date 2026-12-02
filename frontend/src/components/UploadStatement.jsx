@@ -6,6 +6,7 @@ import { uploadStatements, listTransactions, deleteTransaction, MAX_UPLOAD_FILES
 import { importedIds, rememberImport, lastImport, forgetImport } from "../utils/lastImport";
 import { formatCurrency } from "../utils/format";
 import { summarizeBatch } from "../utils/uploadSummary";
+import { pdfToCsvFile } from "../utils/pdfStatement";
 import { flipStatementSigns, looksInverted } from "../utils/flipSigns";
 import { UploadIcon, LockIcon, CheckCircleIcon, AlertIcon } from "./Icons";
 
@@ -21,7 +22,7 @@ import { UploadIcon, LockIcon, CheckCircleIcon, AlertIcon } from "./Icons";
 // damaged). That shows up as a failed row in the list, and the other files
 // carry on.
 
-const FORMATS_TEXT = "CSV, TSV, TXT or Excel (.xlsx)";
+const FORMATS_TEXT = "CSV, TSV, TXT, Excel (.xlsx) or PDF";
 
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -102,15 +103,37 @@ function UploadStatement({ onImported }) {
     const chosen = Array.from(fileList || []);
     if (chosen.length === 0) return;
 
-    const kept = chosen.slice(0, MAX_UPLOAD_FILES);
-    setNotice(
-      chosen.length > MAX_UPLOAD_FILES
-        ? `You chose ${chosen.length} files. Only the first ${MAX_UPLOAD_FILES} were added. Upload the rest in a second round.`
-        : null
-    );
-    setFiles(kept);
+    const picked = chosen.slice(0, MAX_UPLOAD_FILES);
+    const tooMany = chosen.length > MAX_UPLOAD_FILES
+      ? `You chose ${chosen.length} files. Only the first ${MAX_UPLOAD_FILES} were added. Upload the rest in a second round.`
+      : null;
+    setNotice(tooMany);
     setError(null);
     setStage("previewing");
+
+    // PDFs are read here in the browser and become CSV rows, so the PDF
+    // itself never leaves this device.
+    const kept = [];
+    const pdfProblems = [];
+    for (const file of picked) {
+      if (!/\.pdf$/i.test(file.name)) {
+        kept.push(file);
+        continue;
+      }
+      try {
+        kept.push(await pdfToCsvFile(file));
+      } catch (err) {
+        pdfProblems.push(`${file.name}: ${err.message}`);
+      }
+    }
+    if (kept.length === 0) {
+      setFiles([]);
+      setError(pdfProblems.join("\n"));
+      setStage("error");
+      return;
+    }
+    if (pdfProblems.length > 0) setNotice([tooMany, ...pdfProblems].filter(Boolean).join("\n"));
+    setFiles(kept);
     try {
       const response = await uploadStatements(kept, { preview: true });
       setPreview(summarizeBatch(response));
@@ -246,7 +269,7 @@ function UploadStatement({ onImported }) {
             }}
           />
           {stage === "error" && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" style={{ whiteSpace: "pre-line" }}>
               <AlertIcon width={16} height={16} aria-hidden="true" /> {error}
             </p>
           )}
@@ -298,7 +321,7 @@ function UploadStatement({ onImported }) {
         <div className="panel upload-result">
           <h2 className="panel-title">Review before saving</h2>
           <p className="muted">Nothing has been saved yet. Check this looks right first.</p>
-          {notice && <p className="upload-notice" role="status">{notice}</p>}
+          {notice && <p className="upload-notice" role="status" style={{ whiteSpace: "pre-line" }}>{notice}</p>}
 
           <FileResults files={preview.files} doneLabel="Found" />
 

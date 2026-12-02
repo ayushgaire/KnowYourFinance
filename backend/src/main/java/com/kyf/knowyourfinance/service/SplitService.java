@@ -35,7 +35,7 @@ public class SplitService {
 
     @Transactional
     public List<Transaction> split(Long userId, Long id, SplitRequest request) {
-        Transaction original = repository.findByIdAndUserId(id, userId)
+        Transaction original = repository.lockByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NoSuchElementException("Transaction not found."));
         if (original.getSplitGroup() != null) {
             throw new IllegalArgumentException("This receipt is already split. Join it back first.");
@@ -52,6 +52,9 @@ public class SplitService {
         for (SplitRequest.Part part : parts) {
             if (part == null || part.amount() == null || part.amount().signum() <= 0) {
                 throw new IllegalArgumentException("Every line needs an amount greater than zero.");
+            }
+            if (part.amount().stripTrailingZeros().scale() > 2) {
+                throw new IllegalArgumentException("Use at most two decimal places in each amount.");
             }
             if (part.category() == null) {
                 throw new IllegalArgumentException("Choose a category for every line.");
@@ -85,7 +88,7 @@ public class SplitService {
     /** Puts a split receipt back into one transaction. Returns the joined row. */
     @Transactional
     public Transaction join(Long userId, Long id) {
-        Transaction any = repository.findByIdAndUserId(id, userId)
+        Transaction any = repository.lockByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NoSuchElementException("Transaction not found."));
         if (any.getSplitGroup() == null) {
             throw new IllegalArgumentException("This transaction is not split.");

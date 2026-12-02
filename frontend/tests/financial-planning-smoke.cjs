@@ -37,18 +37,11 @@ async function run() {
     assert.equal(transaction.ok(), true, `Create transaction returned ${transaction.status()}`);
 
     await page.reload();
-    await page.getByRole("heading", { name: "Daily financial briefing" }).waitFor();
-    await page.getByText("Safe to spend and balance forecast", { exact: true }).click();
-    await page.getByLabel("Current available cash").fill("700");
-    const weeklyEstimate = page.getByRole("listitem").filter({ hasText: /Next seven days/ });
-    const dailyEstimate = page.getByRole("listitem").filter({ hasText: /^Today ·/ });
-    try {
-      assert.match(await weeklyEstimate.innerText(), /\$700\.00/);
-      assert.match(await dailyEstimate.innerText(), /\$100\.00/);
-    } catch (error) {
-      console.error(await page.getByRole("region", { name: "Daily financial briefing" }).innerText());
-      throw error;
-    }
+    const glance = page.getByRole("region", { name: "This week at a glance" });
+    await glance.waitFor();
+    assert.match(await glance.innerText(), /Spent yesterday/);
+    assert.match(await glance.innerText(), /Bills due in the next 7 days/);
+    assert.equal(await page.getByText("Simulate a future decision").count(), 0);
 
     await page.getByText("Add savings goal", { exact: true }).click();
     await page.getByLabel("Goal name").fill("Emergency fund");

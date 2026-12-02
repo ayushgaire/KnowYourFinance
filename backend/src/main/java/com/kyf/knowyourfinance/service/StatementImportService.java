@@ -85,6 +85,10 @@ public class StatementImportService {
      */
     @Transactional
     public StatementImportResponse importFile(InputStream input, String fileName, Long userId, boolean persist) throws IOException {
+        if (persist) {
+            // Serialize this user's imports so the duplicate check below cannot be fooled by a parallel upload.
+            transactionRepository.lockUserImports(userId);
+        }
         CsvStatementParser.ParseResult parseResult = csvStatementParser.parse(input, fileName);
         List<CsvStatementParser.ParsedRow> parsedRows = parseResult.getRows();
 

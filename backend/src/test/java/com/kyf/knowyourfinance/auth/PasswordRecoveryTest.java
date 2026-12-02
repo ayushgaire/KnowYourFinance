@@ -28,7 +28,8 @@ class PasswordRecoveryTest {
 
     private static final String EMAIL = "student@example.test";
     private static final String OLD_PASSWORD = "an old long password";
-    private static final String NEW_PASSWORD = "a brand new password";
+    // #79 requires upper, lower, a digit and a special character in a new password.
+    private static final String NEW_PASSWORD = "A brand new passw0rd!";
 
     private final AccountRepository accounts = mock(AccountRepository.class);
     private final PasswordEncoder passwords = new BCryptPasswordEncoder(4);
@@ -41,12 +42,13 @@ class PasswordRecoveryTest {
     void setUp() {
         controller = new AuthController(accounts, passwords, mock(AccountRegistration.class),
                 new HttpSessionSecurityContextRepository(), new HttpSessionCsrfTokenRepository(),
-                new CredentialRateLimiter(), mock(DataResetService.class));
+                new CredentialRateLimiter(), mock(DataResetService.class), mock(EmailVerificationService.class));
         account = new Account(EMAIL, passwords.encode(OLD_PASSWORD));
         ReflectionTestUtils.setField(account, "id", 7L);
         recoveryCode = RecoveryCodes.generate();
         account.replaceRecoveryHash(passwords.encode(RecoveryCodes.normalize(recoveryCode)));
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account));
+        when(accounts.lockByEmail(EMAIL)).thenReturn(Optional.of(account));
     }
 
     private AuthController.PasswordReset reset(String email, String code, String password) {
@@ -81,7 +83,7 @@ class PasswordRecoveryTest {
 
     @Test
     void anUnknownEmailGetsTheSameAnswerAsAWrongCode() {
-        when(accounts.findByEmail("nobody@example.test")).thenReturn(Optional.empty());
+        when(accounts.lockByEmail("nobody@example.test")).thenReturn(Optional.empty());
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () ->
                 controller.resetPassword(reset("nobody@example.test", recoveryCode, NEW_PASSWORD),
@@ -139,5 +141,12 @@ class PasswordRecoveryTest {
 
         assertThrows(ResponseStatusException.class, () -> controller.newRecoveryCode(principal,
                 new AuthController.PasswordConfirmation("wrong password here"), new MockHttpServletRequest()));
+    }
+
+    @Test
+    void aResetLocksTheAccountRowSoTheOneTimeCodeCannotBeSpentTwiceAtOnce() {
+        controller.resetPassword(reset(EMAIL, recoveryCode, NEW_PASSWORD), new MockHttpServletRequest());
+
+        verify(accounts).lockByEmail(EMAIL);
     }
 }

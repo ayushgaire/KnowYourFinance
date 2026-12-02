@@ -44,7 +44,7 @@ function StatementHelp() {
 
       <h2 className="statement-help__heading">What the file should look like</h2>
       <p>
-        One row per transaction with a date, a description and an amount. Spending can be negative, or in separate
+        Most banks also let you download the statement as a PDF, and that works too: the PDF is read on your device and is not uploaded. A CSV export is still the most reliable. A CSV needs one row per transaction with a date, a description and an amount. Spending can be negative, or in separate
         debit and credit columns. Want to see it first?{" "}
         <a href="/sample-statement.csv" download="sample-statement.csv">Download a sample file</a>{" "}
         and upload it to try the app.

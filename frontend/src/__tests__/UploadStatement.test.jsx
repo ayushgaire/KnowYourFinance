@@ -47,9 +47,9 @@ describe("choosing statements", () => {
     render(<UploadStatement />);
     const input = screen.getByTestId("statement-input");
     expect(input.multiple).toBe(true);
-    expect(input.accept).toBe(".csv,.tsv,.txt,.xlsx");
+    expect(input.accept).toBe(".csv,.tsv,.txt,.xlsx,.pdf");
     expect(screen.getByText(/up to 12 files here/i)).toBeTruthy();
-    expect(screen.getByText(/Supported formats: CSV, TSV, TXT or Excel/)).toBeTruthy();
+    expect(screen.getByText(/Supported formats: CSV, TSV, TXT, Excel \(.xlsx\) or PDF/)).toBeTruthy();
   });
 
   it("previews every chosen file without saving", async () => {
@@ -122,10 +122,10 @@ describe("one bad file in the batch", () => {
   });
 
   it("cannot be confirmed when no file could be read", async () => {
-    api.uploadStatements.mockResolvedValue({ files: [badFile("a.pdf", "Not supported")] });
+    api.uploadStatements.mockResolvedValue({ files: [badFile("a.docx", "Not supported")] });
     render(<UploadStatement />);
 
-    chooseFiles([makeFile("a.pdf")]);
+    chooseFiles([makeFile("a.docx")]);
 
     await screen.findByText("Review before saving");
     expect(screen.getByRole("button", { name: /Confirm & save/ }).disabled).toBe(true);

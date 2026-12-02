@@ -2584,6 +2584,22 @@
   color: var(--color-text);
 }
 
+/* A reminder shown while the signed-in account's email is unverified. */
+.verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.verify-banner__text {
+  flex: 1 1 auto;
+}
+
 .merchant-rules summary {
   cursor: pointer;
   font-weight: 600;
@@ -3719,4 +3735,284 @@
   margin-top: 10px;
   align-self: flex-start;
   font-weight: 600;
+/* Dashboard "This week at a glance" tiles: numbers first, words second. */
+.briefing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2, 12px);
+  margin: 12px 0 16px;
+}
+.briefing__tile {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.briefing__tile--alert {
+  background: var(--color-warning-soft);
+  border-color: transparent;
+}
+.briefing__label {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.briefing__value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.briefing__hint {
+  color: var(--color-text);
+  font-size: 0.92rem;
+}
+.briefing__bills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.briefing__bills li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.briefing__date {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-accent-text);
+  background: var(--color-surface-soft);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  min-width: 52px;
+  text-align: center;
+}
+.briefing__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.briefing__amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.period-note {
+  margin: 4px 0 0;
+}
+@media (max-width: 640px) {
+  .briefing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .briefing__value {
+    font-size: 1.35rem;
+  }
+}
+
+/* Month breakdown under the trend charts: what made up a clicked month. */
+.breakdown-picker,
+.trends-grid .breakdown {
+  grid-column: 1 / -1;
+}
+.breakdown-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.breakdown-picker__months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--color-interactive);
+}
+.chip--active {
+  background: var(--color-interactive);
+  border-color: var(--color-interactive);
+  color: var(--color-text-on-brand);
+}
+.chip:focus-visible,
+.breakdown__group:focus-visible {
+  outline: 2px solid var(--color-interactive);
+  outline-offset: 2px;
+}
+.breakdown__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.breakdown__head h3:focus {
+  outline: none;
+}
+.breakdown__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 16px;
+  color: var(--color-text-muted);
+}
+.breakdown__summary strong {
+  margin-left: 6px;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.breakdown__total--positive {
+  color: var(--color-positive);
+}
+.breakdown__total--negative {
+  color: var(--color-negative);
+}
+.breakdown__sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.breakdown__side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.breakdown__side-head h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.breakdown__total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.breakdown__groups,
+.breakdown__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.breakdown__group {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 8px 6px;
+  font: inherit;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.breakdown__group:hover {
+  background: var(--color-surface-soft);
+}
+.breakdown__group-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.breakdown__bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-surface-soft);
+  overflow: hidden;
+}
+.breakdown__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.breakdown__fill--positive {
+  background: var(--color-positive);
+}
+.breakdown__fill--negative {
+  background: var(--color-negative);
+}
+.breakdown__rows {
+  margin: 2px 0 10px 6px;
+  border-left: 2px solid var(--color-border);
+  padding-left: 10px;
+}
+.breakdown__rows li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 0.9rem;
+}
+.breakdown__date {
+  color: var(--color-text-muted);
+}
+.breakdown__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breakdown__amount {
+  font-variant-numeric: tabular-nums;
+}
+.breakdown__transfers {
+  margin-top: 16px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+.breakdown__transfers p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+}
+@media (max-width: 720px) {
+  .breakdown__sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Choosing a run of months for the breakdown. */
+.chip--inrange {
+  background: var(--color-surface-soft);
+  border-color: var(--color-interactive);
+}
+.breakdown-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  max-width: 640px;
+}
+.breakdown-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+.breakdown-range strong {
+  color: var(--color-text);
+}
+.breakdown-range input[type="range"] {
+  width: 100%;
+  accent-color: var(--color-interactive);
+}
+.breakdown__more {
+  margin: 0 0 10px 18px;
+}
+@media (max-width: 640px) {
+  .breakdown-range {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

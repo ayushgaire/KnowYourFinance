@@ -2,6 +2,19 @@ import { useEffect, useState } from "react";
 import { accountCredentials, getAccountSession, resetPassword, signOutAccount } from "../api";
 import { PASSWORD_RULES, validatePassword } from "../utils/passwordRules";
 import RecoveryCode from "./RecoveryCode";
+import VerifyEmailScreen from "./VerifyEmailScreen";
+
+// A verification link looks like /verify-email?token=... . Read the token once
+// so the screen can be shown whether or not anyone is signed in.
+function readVerifyToken() {
+  try {
+    const url = new URL(window.location.href);
+    if (url.pathname === "/verify-email") return url.searchParams.get("token");
+  } catch {
+    // window.location may be unavailable in some environments; ignore.
+  }
+  return null;
+}
 
 function PasswordRulesList({ password }) {
   return (
@@ -30,6 +43,7 @@ export default function AccountGate({ children }) {
   const [error, setError] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [resetNewPassword, setResetNewPassword] = useState("");
+  const [verifyToken, setVerifyToken] = useState(() => readVerifyToken());
 
   useEffect(() => {
     let active = true;
@@ -132,6 +146,20 @@ export default function AccountGate({ children }) {
 
   function updateEmail(nextEmail) {
     setAccount((prev) => (prev ? { ...prev, email: nextEmail } : prev));
+  }
+
+  // Someone arriving from the emailed verification link, signed in or not.
+  if (verifyToken) {
+    return (
+      <VerifyEmailScreen
+        token={verifyToken}
+        onDone={() => {
+          try { window.history.replaceState({}, "", "/"); } catch { /* ignore */ }
+          setVerifyToken(null);
+          setRetry((value) => value + 1); // re-check the session so the reminder clears
+        }}
+      />
+    );
   }
 
   if (account) return children({ account, signOut, pending, error, onEmailUpdated: updateEmail });

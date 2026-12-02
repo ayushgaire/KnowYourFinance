@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the CSV-to-ParsedRow parsing logic in isolation, with no
@@ -355,5 +356,37 @@ class CsvStatementParserTest {
         assertEquals(LocalDate.of(2026, 9, 1), row.getDate());
         assertEquals("COFFEE", row.getDescription());
         assertEquals(new BigDecimal("-4.50"), row.getAmount());
+    }
+
+    @Test
+    void aDescriptionLongerThanTheColumnIsCutInsteadOfFailingTheFile() throws IOException {
+        String longMemo = "A".repeat(CsvStatementParser.MAX_DESCRIPTION + 40);
+
+        CsvStatementParser.ParseResult result = parse("Date,Description,Amount\n2026-09-01," + longMemo + ",-5.00\n");
+
+        assertEquals(1, result.getRows().size());
+        assertEquals(CsvStatementParser.MAX_DESCRIPTION, result.getRows().get(0).getDescription().length());
+    }
+
+    @Test
+    void aFileWithTooManyRowsIsRefusedWithAMessageForThePerson() {
+        StringBuilder csv = new StringBuilder("Date,Description,Amount\n");
+        for (int i = 0; i <= CsvStatementParser.MAX_ROWS; i++) {
+            csv.append("2026-09-01,ROW ").append(i).append(",-1.00\n");
+        }
+
+        StatementRejectedException refused = assertThrows(StatementRejectedException.class, () -> parse(csv.toString()));
+
+        assertTrue(refused.getMessage().contains("more than " + CsvStatementParser.MAX_ROWS + " rows"));
+    }
+
+    @Test
+    void aFileWithExactlyTheMaximumNumberOfRowsStillImports() throws IOException {
+        StringBuilder csv = new StringBuilder("Date,Description,Amount\n");
+        for (int i = 0; i < CsvStatementParser.MAX_ROWS; i++) {
+            csv.append("2026-09-01,ROW ").append(i).append(",-1.00\n");
+        }
+
+        assertEquals(CsvStatementParser.MAX_ROWS, parse(csv.toString()).getRows().size());
     }
 }

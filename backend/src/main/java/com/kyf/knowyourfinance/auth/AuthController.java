@@ -34,11 +34,13 @@ public class AuthController {
     private final CsrfTokenRepository csrfTokens;
     private final CredentialRateLimiter rateLimiter;
     private final DataResetService dataReset;
+    private final EmailVerificationService emailVerification;
     private final String dummyHash;
 
     AuthController(AccountRepository accounts, PasswordEncoder passwords, AccountRegistration registration,
                    HttpSessionSecurityContextRepository sessions, CsrfTokenRepository csrfTokens,
-                   CredentialRateLimiter rateLimiter, DataResetService dataReset) {
+                   CredentialRateLimiter rateLimiter, DataResetService dataReset,
+                   EmailVerificationService emailVerification) {
         this.accounts = accounts;
         this.passwords = passwords;
         this.registration = registration;
@@ -46,6 +48,7 @@ public class AuthController {
         this.csrfTokens = csrfTokens;
         this.rateLimiter = rateLimiter;
         this.dataReset = dataReset;
+        this.emailVerification = emailVerification;
         dummyHash = passwords.encode(java.util.UUID.randomUUID().toString());
     }
 
@@ -56,8 +59,10 @@ public class AuthController {
 
     @GetMapping("/session")
     public SessionView session(@AuthenticationPrincipal AccountPrincipal principal) {
-        String username = accounts.findByEmail(principal.email()).map(Account::username).orElse(null);
-        return new SessionView(principal.email(), username);
+        Account account = accounts.findByEmail(principal.email()).orElse(null);
+        String username = account == null ? null : account.username();
+        boolean verified = account == null || account.emailVerified();
+        return new SessionView(principal.email(), username, verified);
     }
 
     @PostMapping("/signup")
@@ -83,11 +88,41 @@ public class AuthController {
             String fullName = formatFullName(credentials.firstName(), credentials.middleName(), credentials.lastName());
             Account account = registration.register(email, username, credentials.password(), fullName);
             String recoveryCode = issueRecoveryCode(account);
+            emailVerification.issueFor(account);
             SessionView session = authenticate(account, request, response);
-            return new SignupView(session.email(), session.username(), fullName, recoveryCode);
+            return new SignupView(session.email(), session.username(), fullName, recoveryCode, session.emailVerified());
         } catch (DataIntegrityViolationException duplicate) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Could not create this account.");
         }
+    }
+
+    /**
+     * POST /api/auth/verify-email - confirms an email address from the one-time
+     * link. Public (the person may not be signed in when they open the link)
+     * and rate limited. A missing, expired, or already-used token is refused
+     * with a generic message.
+     */
+    @PostMapping("/verify-email")
+    public MessageResponse verifyEmail(@Valid @RequestBody TokenRequest request, HttpServletRequest http) {
+        rateLimiter.check(http.getRemoteAddr());
+        if (!emailVerification.verify(request.token())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This verification link is invalid or has expired.");
+        }
+        return new MessageResponse("Your email is verified. Thank you.");
+    }
+
+    /**
+     * POST /api/auth/resend-verification - sends a fresh verification link to
+     * the signed-in account. Does nothing (but answers the same) when the email
+     * is already verified, so it never reveals more than the person's own state.
+     */
+    @PostMapping("/resend-verification")
+    public MessageResponse resendVerification(@AuthenticationPrincipal AccountPrincipal principal,
+                                              HttpServletRequest http) {
+        rateLimiter.check(http.getRemoteAddr());
+        accounts.findByEmail(principal.email()).ifPresent(emailVerification::issueFor);
+        return new MessageResponse("If your email still needs confirming, a new link is on its way.");
     }
 
     @PostMapping("/signin")
@@ -189,10 +224,12 @@ public class AuthController {
      * is returned to be saved. A wrong email and a wrong code look the same.
      */
     @PostMapping("/reset-password")
+    @org.springframework.transaction.annotation.Transactional
     public RecoveryView resetPassword(@Valid @RequestBody PasswordReset reset, HttpServletRequest request) {
         rateLimiter.check(request.getRemoteAddr());
         checkNewPassword(reset.newPassword());
-        Account account = accounts.findByEmail(reset.normalizedEmail()).orElse(null);
+        // Lock the row so two requests with the same one-time code cannot both pass the check below.
+        Account account = accounts.lockByEmail(reset.normalizedEmail()).orElse(null);
         String stored = account == null || account.recoveryHash() == null ? dummyHash : account.recoveryHash();
         boolean valid = passwords.matches(RecoveryCodes.normalize(reset.recoveryCode()), stored);
         if (!valid || account == null || account.recoveryHash() == null) {
@@ -248,7 +285,7 @@ public class AuthController {
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         SecurityContextHolder.setContext(context);
         sessions.saveContext(context, request, response);
-        return new SessionView(account.email(), account.username());
+        return new SessionView(account.email(), account.username(), account.emailVerified());
     }
 
     private static void checkPasswordLength(String password) {
@@ -311,7 +348,11 @@ public class AuthController {
 
     public record RecoveryView(String recoveryCode) {}
 
-    public record SignupView(String email, String username, String fullName, String recoveryCode) {}
+    public record SignupView(String email, String username, String fullName, String recoveryCode, boolean emailVerified) {}
 
-    public record SessionView(String email, String username) {}
+    public record TokenRequest(@NotBlank @Size(max = 512) String token) {}
+
+    public record MessageResponse(String message) {}
+
+    public record SessionView(String email, String username, boolean emailVerified) {}
 }

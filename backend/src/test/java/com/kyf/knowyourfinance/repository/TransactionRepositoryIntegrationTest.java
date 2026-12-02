@@ -139,4 +139,20 @@ class TransactionRepositoryIntegrationTest {
         assertEquals(0, new BigDecimal("50.00").compareTo(augustExpenses));
         assertTrue(rows.stream().anyMatch(r -> r.getMonth() == 9 && "EXPENSE".equals(r.getType())));
     }
+
+    @Test
+    void theLockedLookupOnlyFindsTheOwnersRow() {
+        Transaction saved = repository.save(tx("2026-09-02", "STARBUCKS", "5.75",
+                TransactionType.EXPENSE, TransactionCategory.DINING, 1L));
+
+        assertTrue(repository.lockByIdAndUserId(saved.getId(), 1L).isPresent());
+        assertTrue(repository.lockByIdAndUserId(saved.getId(), 2L).isEmpty());
+    }
+
+    @Test
+    void theImportLockQueryIsValidSqlAndCanBeTakenTwiceInOneTransaction() {
+        repository.lockUserImports(-7L);
+        repository.lockUserImports(-7L);
+        repository.lockUserImports(Long.MIN_VALUE);
+    }
 }

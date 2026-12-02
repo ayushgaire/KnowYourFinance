@@ -133,15 +133,6 @@ export function SearchIcon(props) {
   );
 }
 
-export function FileIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M5.5 2.5h6l3 3v12a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z" />
-      <path d="M11.5 2.5v3h3" />
-    </svg>
-  );
-}
-
 export function InboxIcon(props) {
   return (
     <svg {...base} {...props}>
@@ -167,14 +158,6 @@ export function AlertIcon(props) {
       <path d="M10 3.5l7.5 13h-15z" />
       <path d="M10 8.3v3.3" />
       <circle cx="10" cy="14.1" r="0.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-export function ChevronDownIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M5 7.5l5 5 5-5" />
     </svg>
   );
 }

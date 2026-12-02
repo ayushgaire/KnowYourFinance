@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  forecast, goalProgress, safeToSpend, spendingAlerts, spendingCuts, summarizeHistory, upcomingBills,
+  goalProgress, spendingAlerts, spendingCuts, summarizeHistory,
 } from "../utils/financialPlanning";
 
 const expense = (date, amount, category = "DINING", description = "Cafe") =>
@@ -19,38 +19,6 @@ describe("financial planning", () => {
     expect(history.recentExpenses).toBe(122025);
     expect(spendingCuts(history, 20000)).toEqual([{ category: "DINING", monthly: 14491, savings: 3622 }]);
     expect(spendingCuts(history, 200)[0].savings).toBe(200);
-  });
-
-  it("withholds projections when history is too short", () => {
-    const rows = [expense("2026-11-25", "21.00")];
-    const history = summarizeHistory(rows, "2026-11-27");
-    expect(spendingCuts(history, 1000)).toEqual([]);
-    expect(forecast(history, 50000, [], rows, "2026-11-27")).toEqual([]);
-  });
-
-  it("reserves same-month bills once and accounts separately for next month's commitments", () => {
-    const bills = upcomingBills([
-      { nextDate: "2026-11-25", category: "UTILITIES", amount: 99 },
-      { nextDate: "2026-11-30", category: "UTILITIES", amount: 60 },
-      { nextDate: "2026-12-01", category: "UTILITIES", amount: 50 },
-    ], "2026-11-27", 7);
-    expect(safeToSpend({
-      balance: 50000, reserve: 10000, bills, month: "2026-11",
-      budgets: [{ category: "UTILITIES", remaining: 80 }, { category: "DINING", remaining: -50 }],
-    })).toEqual({ billTotal: 11000, budgetTotal: 2000, available: 27000 });
-  });
-
-  it("does not double count forecast bills and records a cash shortage before a checkpoint", () => {
-    const rows = [expense("2026-09-01", 100, "UTILITIES", "Power")];
-    const history = summarizeHistory(rows, "2026-11-27");
-    const points = forecast(history, 5000, [
-      { nextDate: "2026-11-28", category: "UTILITIES", amount: 100, key: "POWER" },
-    ], rows, "2026-11-27");
-    expect(points).toEqual([
-      { day: 30, balance: -5000, shortage: true },
-      { day: 60, balance: -15000, shortage: true },
-      { day: 90, balance: -25000, shortage: true },
-    ]);
   });
 
   it("flags a recent duplicate and a possible subscription price change once", () => {

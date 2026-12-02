@@ -16,21 +16,12 @@ const rows = [
   { date: "2026-11-26", type: "EXPENSE", category: "SUBSCRIPTIONS", amount: 20, description: "Music" },
 ];
 
-it("calculates weekly and daily spending when a balance is provided and goals load", async () => {
+it("shows yesterday's spending and the budget left as tiles", async () => {
   getBudgets.mockResolvedValue([{ category: "DINING", remaining: 50, status: "ON_TRACK" }]);
-  render(<FinancialPlanning rows={rows} bills={[]} today="2026-11-27" refreshKey={0} goals={[]} />);
-  expect(screen.getByText(/Yesterday’s recorded spending/)).toHaveTextContent("$20.00");
-
-  fireEvent.change(screen.getByLabelText("Current available cash"), { target: { value: "750" } });
-  fireEvent.change(screen.getByLabelText("Additional savings to reserve"), { target: { value: "0" } });
-
-  await screen.findByText("$700.00");
-  expect(screen.getByText("Today ·")).toHaveTextContent("$100.00");
-  expect(screen.getByText(/90 days ·/)).toBeInTheDocument();
-
-  fireEvent.change(screen.getByLabelText("Monthly change"), { target: { value: "125" } });
-  fireEvent.change(screen.getByLabelText("Upfront cost"), { target: { value: "1000" } });
-  expect(screen.getByText(/12-month available cash impact/)).toHaveTextContent("-$2,500.00");
+  render(<FinancialPlanning rows={rows} bills={[]} today="2026-11-27" refreshKey={0} />);
+  expect(screen.getByText("Spent yesterday").parentElement).toHaveTextContent("$20.00");
+  await waitFor(() => expect(screen.getByText("Budget left this month").parentElement).toHaveTextContent("$50.00"));
+  expect(screen.queryByText("Simulate a future decision")).toBeNull();
 });
 
 it("downloads the selected month's recorded subscriptions, budgets and current goals", async () => {

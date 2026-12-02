@@ -19,6 +19,10 @@ import java.util.NoSuchElementException;
 @RequestMapping("/api/transactions")
 public class TransactionController {
 
+    // Far enough apart for any real statement, and well inside what a database DATE can hold.
+    private static final LocalDate EARLIEST_DATE = LocalDate.of(1900, 1, 1);
+    private static final LocalDate LATEST_DATE = LocalDate.of(2200, 12, 31);
+
     private final TransactionRepository transactionRepository;
     private final SplitService splitService;
 
@@ -62,6 +66,7 @@ public class TransactionController {
      */
     @PostMapping
     public ResponseEntity<Transaction> create(@AuthenticationPrincipal AccountPrincipal account, @Valid @RequestBody TransactionInput input) {
+        requireSupportedDate(input.date());
         Transaction saved = transactionRepository.save(new Transaction(input.date(), input.description(),
                 input.amount(), input.type(), input.category(), account.ownerId()));
         return ResponseEntity.ok(saved);
@@ -78,11 +83,21 @@ public class TransactionController {
             @AuthenticationPrincipal AccountPrincipal account,
             @RequestParam(required = false) LocalDate start,
             @RequestParam(required = false) LocalDate end) {
-        if (start != null && end != null) {
-            return transactionRepository.findByUserIdAndDateBetween(account.ownerId(), start, end);
+        if (start == null && end == null) {
+            // No range given: return everything for this user.
+            return transactionRepository.findByUserId(account.ownerId());
         }
-        // No range given: return everything for this user.
-        return transactionRepository.findByUserId(account.ownerId());
+        // One end given: leave the other open instead of quietly ignoring the range.
+        LocalDate from = start == null ? EARLIEST_DATE : start;
+        LocalDate to = end == null ? LATEST_DATE : end;
+        return transactionRepository.findByUserIdAndDateBetween(account.ownerId(), from, to);
+    }
+
+    /** A typo such as year 20266 would otherwise reach the database and come back as a 500. */
+    private static void requireSupportedDate(LocalDate date) {
+        if (date.getYear() < EARLIEST_DATE.getYear() || date.getYear() > LATEST_DATE.getYear()) {
+            throw new IllegalArgumentException("Choose a date between the years 1900 and 2200.");
+        }
     }
 
     /**
@@ -121,6 +136,7 @@ public class TransactionController {
     @PutMapping("/{id}")
     public ResponseEntity<Transaction> update(
             @AuthenticationPrincipal AccountPrincipal account, @PathVariable Long id, @Valid @RequestBody TransactionInput updates) {
+        requireSupportedDate(updates.date());
         return transactionRepository.findByIdAndUserId(id, account.ownerId())
                 .map(existing -> {
                     existing.setDate(updates.date());
