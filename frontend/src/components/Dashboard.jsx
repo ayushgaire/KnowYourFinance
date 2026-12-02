@@ -330,7 +330,7 @@ function Dashboard({ fullName, refreshKey, onUploadClick, onAddClick, onScanClic
           </div>
 
           <Suspense fallback={<p className="muted">Loading chart...</p>}>
-            <TrendsChart refreshKey={refreshKey} />
+            <TrendsChart refreshKey={refreshKey} transactions={allTransactions} />
           </Suspense>
 
           <div className="dash-columns">

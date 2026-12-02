@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import MonthBreakdown from "./MonthBreakdown";
 import {
   ResponsiveContainer,
   BarChart,
@@ -47,8 +48,9 @@ const axisTick = { fill: "var(--color-text-muted)", fontSize: 12, fontFamily: "v
  * this always shows up to 12 months ending today, starting at the first month with data, so switching
  * the report to an old month doesn't also drag this back in time.
  */
-function TrendsChart({ refreshKey }) {
+function TrendsChart({ refreshKey, transactions = [] }) {
   const [trend, setTrend] = useState([]);
+  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -76,6 +78,8 @@ function TrendsChart({ refreshKey }) {
   const shown = trimLeadingEmptyMonths(trend);
   const crossesYears = shown.length > 0 && shown[0].year !== shown[shown.length - 1].year;
   const chartData = shown.map((m) => ({
+    year: m.year,
+    month: m.month,
     label: crossesYears ? `${MONTH_ABBR[m.month - 1]} ${String(m.year).slice(-2)}` : MONTH_ABBR[m.month - 1],
     income: Number(m.totalIncome),
     expenses: Number(m.totalExpenses),
@@ -83,6 +87,15 @@ function TrendsChart({ refreshKey }) {
   }));
 
   const hasAnyData = chartData.some((m) => m.income > 0 || m.expenses > 0);
+
+  // Clicking a bar or a point opens that month's breakdown. Recharts passes
+  // the index of the month under the pointer.
+  const pick = (state) => {
+    const index = Number(state?.activeIndex ?? state?.activeTooltipIndex);
+    const point = Number.isInteger(index) ? chartData[index] : null;
+    if (point) setSelected({ year: point.year, month: point.month });
+  };
+  const isSelected = (m) => selected && selected.year === m.year && selected.month === m.month;
 
   if (loading) return <p className="muted">Loading trends...</p>;
   if (error) return <p className="error">{error}</p>;
@@ -95,7 +108,7 @@ function TrendsChart({ refreshKey }) {
           <p className="muted chart-empty">Not enough history yet to chart this.</p>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={chartData} barGap={4}>
+            <BarChart data={chartData} barGap={4} onClick={pick} style={{ cursor: "pointer" }}>
               <CartesianGrid vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} />
               <YAxis
@@ -127,7 +140,7 @@ function TrendsChart({ refreshKey }) {
           <p className="muted chart-empty">Not enough history yet to chart this.</p>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={chartData}>
+            <AreaChart data={chartData} onClick={pick} style={{ cursor: "pointer" }}>
               <defs>
                 <linearGradient id="netSavingsFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--color-interactive)" stopOpacity={0.25} />
@@ -159,6 +172,34 @@ function TrendsChart({ refreshKey }) {
         )}
         <p className="muted chart-caption">Net savings (income minus expenses) from your first month with data.</p>
       </div>
+
+      {hasAnyData && (
+        <div className="breakdown-picker">
+          <span className="muted">Click a month on either chart, or pick one here, to see the transactions behind it:</span>
+          <div className="breakdown-picker__months">
+            {chartData.map((m) => (
+              <button
+                key={`${m.year}-${m.month}`}
+                type="button"
+                className={`chip${isSelected(m) ? " chip--active" : ""}`}
+                aria-pressed={Boolean(isSelected(m))}
+                onClick={() => setSelected(isSelected(m) ? null : { year: m.year, month: m.month })}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selected && (
+        <MonthBreakdown
+          transactions={transactions}
+          year={selected.year}
+          month={selected.month}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }
