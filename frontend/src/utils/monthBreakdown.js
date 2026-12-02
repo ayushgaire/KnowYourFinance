@@ -3,9 +3,20 @@
 // point that was clicked. Transfers between the person's own accounts are
 // left out of the totals and listed separately.
 
+export function monthKey(year, month) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
 export function monthBreakdown(rows, year, month) {
-  const prefix = `${year}-${String(month).padStart(2, "0")}`;
-  const inMonth = rows.filter((row) => String(row.date).startsWith(prefix));
+  return rangeBreakdown(rows, monthKey(year, month), monthKey(year, month));
+}
+
+/** Same as monthBreakdown, for every month from startKey to endKey ("YYYY-MM"), both included. */
+export function rangeBreakdown(rows, startKey, endKey) {
+  const inMonth = rows.filter((row) => {
+    const key = String(row.date).slice(0, 7);
+    return key >= startKey && key <= endKey;
+  });
   const counted = inMonth.filter((row) => row.category !== "TRANSFER");
   const transfers = inMonth.filter((row) => row.category === "TRANSFER")
     .sort((a, b) => Number(b.amount) - Number(a.amount));
